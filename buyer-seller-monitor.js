@@ -9,13 +9,13 @@ const short=v=>num(v).toLocaleString("en-US",{notation:"compact",maximumFraction
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function json(url){const r=await fetch(url);if(!r.ok)throw Error("HTTP "+r.status);const j=await r.json();if(!j.success)throw Error("API response unsuccessful");return j.result}
 function tradeRows(result){if(Array.isArray(result))return result;if(Array.isArray(result?.trades))return result.trades;if(Array.isArray(result?.result?.trades))return result.result.trades;return []}
-function levels(result,key){const a=result?.[key];return Array.isArray(a)?a:[]}
+function levels(result,key){const a=result?.[key];if(Array.isArray(a))return a;if(Array.isArray(result?.[key==="buy"?"bids":"asks"]))return result[key==="buy"?"bids":"asks"];return []}
 async function analyse(symbol){
  const [tr,ob]=await Promise.all([json(API+"/trades/"+encodeURIComponent(symbol)),json(API+"/l2orderbook/"+encodeURIComponent(symbol)+"?depth=20")]);
- const trades=tradeRows(tr),buy=trades.filter(x=>String(x.side).toLowerCase()==="buy").reduce((s,x)=>s+num(x.size),0),sell=trades.filter(x=>String(x.side).toLowerCase()==="sell").reduce((s,x)=>s+num(x.size),0),total=buy+sell;
+ const trades=tradeRows(tr),sideOf=x=>{const side=String(x.side||"").toLowerCase();if(side==="buy"||side==="sell")return side;const buyer=String(x.buyer_role||"").toLowerCase(),seller=String(x.seller_role||"").toLowerCase();if(buyer==="taker")return "buy";if(seller==="taker")return "sell";return null;},buy=trades.filter(x=>sideOf(x)==="buy").reduce((s,x)=>s+num(x.size),0),sell=trades.filter(x=>sideOf(x)==="sell").reduce((s,x)=>s+num(x.size),0),total=buy+sell;
  const bids=levels(ob,"buy"),asks=levels(ob,"sell");
  const bidValue=bids.reduce((s,x)=>s+num(x.price)*num(x.size),0),askValue=asks.reduce((s,x)=>s+num(x.price)*num(x.size),0),bookTotal=bidValue+askValue;
- if(!total||!bookTotal||!trades.length)throw Error("Trade-flow/orderbook data incomplete");
+ if(!total||!bookTotal||!trades.length)throw Error("Trade-flow/orderbook data incomplete or aggressor side unavailable");
  const tradeBuy=buy/total,bookBuy=bidValue/bookTotal;
  const buyer=Math.round((tradeBuy*.75+bookBuy*.25)*100),seller=100-buyer;
  const latest=trades.reduce((m,x)=>Math.max(m,num(x.timestamp)),0);
