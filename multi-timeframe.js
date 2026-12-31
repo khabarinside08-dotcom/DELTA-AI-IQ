@@ -77,21 +77,21 @@
     const e20 = ema(closes, 20);
     const e50 = ema(closes, 50);
     const e100 = ema(closes, 100);
+    const previousE20 = ema(closes.slice(0, -1), 20);
+    const previousE50 = ema(closes.slice(0, -1), 50);
 
     const last = closes[closes.length - 1];
-    const previous = closes[closes.length - 2];
-
     const bullish =
-      last > e20 &&
+      last > e50 &&
       e20 > e50 &&
-      e50 > e100 &&
-      last > previous;
+      e50 >= previousE50 &&
+      e20 >= previousE20;
 
     const bearish =
-      last < e20 &&
+      last < e50 &&
       e20 < e50 &&
-      e50 < e100 &&
-      last < previous;
+      e50 <= previousE50 &&
+      e20 <= previousE20;
 
     return {
       timeframe,
