@@ -32,7 +32,7 @@
 <p class="disclaimer">Market sentiment is calculated from available live timeframe trends in the sampled top 20 contracts. It is market breadth, not a probability of profit or a guaranteed prediction. Missing data is excluded and the displayed percentages are normalized to 100%.</p>
 </main>
 <nav class="bottom"><a class="active" href="index.html"><span>⌂</span>Home</a><a href="signals.html"><span>◈</span>Scanner</a><a href="chart-ai.html"><span>▥</span>Chart AI</a><a href="journal.html"><span>▤</span>Journal</a><a href="settings.html"><span>⚙</span>Settings</a></nav>
-<script src="signal-engine.js"></script><script src="oi-funding.js"></script><script src="multi-timeframe.js"></script><script src="hybrid-intelligence.js"></script><script src="dashboard-signal-lists.js"></script><script>
+<script src="signal-engine.js"></script><script src="oi-funding.js"></script><script src="hybrid-intelligence.js"></script><script src="dashboard-signal-lists.js"></script><script>
 const API="https://api.india.delta.exchange/v2";let market=[],mode="volume",busy=false,sentimentBusy=false;
 const n=x=>{const v=Number(x);return Number.isFinite(v)?v:0},fmt=x=>n(x).toLocaleString("en-US",{maximumFractionDigits:6}),short=x=>n(x).toLocaleString("en-US",{notation:"compact",maximumFractionDigits:2});
 async function getJSON(url){const r=await fetch(url);if(!r.ok)throw Error("HTTP "+r.status);return r.json()}
