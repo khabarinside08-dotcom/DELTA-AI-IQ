@@ -12,6 +12,18 @@ function card(x,side){
  const color=side==="LONG"?"green":"red",name=side==="LONG"?"BULLISH":"BEARISH";
  return '<article class="panel"><div class="toolbar"><b>'+esc(s.symbol)+'</b><span class="big '+color+'">'+pct+'%</span></div><div class="sentiment-track"><i class="'+(side==="LONG"?"bullish-fill":"bearish-fill")+'" style="width:'+pct+'%"></i></div><div class="sentiment-row"><span>'+name+' STRENGTH</span><b class="'+color+'">'+pct+'/100</b></div><div class="sentiment-row"><span>Opposite score</span><b>'+Math.round(side==="LONG"?n(s.shortScore):n(s.longScore))+'/100</b></div><div class="sentiment-row"><span>Signal decision</span><b class="'+(s.side==="LONG"?"green":s.side==="SHORT"?"red":"yellow")+'">'+esc(s.side||"WAIT")+'</b></div><div class="sentiment-row"><span>Entry price</span><b>'+fmt(s.entry)+'</b></div><div class="sentiment-row"><span>1H / 4H</span><b>'+esc(x.mtf?.oneHour?.trend||"UNAVAILABLE")+' / '+esc(x.mtf?.fourHour?.trend||"UNAVAILABLE")+'</b></div></article>';
 }
+function renderLiquidity(rows){
+ const box=$("dashLiquidity");if(!box)return;
+ const valid=rows.filter(x=>x.bid&&x.ask);
+ if(!valid.length){box.innerHTML='<p class="note">Live bid/ask depth unavailable for the sampled contracts.</p>';return}
+ box.innerHTML='<div class="tablebox"><table><thead><tr><th>CONTRACT</th><th>LARGEST BID WALL</th><th>BID SIZE</th><th>LARGEST ASK WALL</th><th>ASK SIZE</th></tr></thead><tbody>'+valid.map(x=>'<tr><td><b>'+esc(x.symbol)+'</b></td><td class="green">'+fmt(x.bid.price)+'</td><td>'+fmt(x.bid.size)+' contracts</td><td class="red">'+fmt(x.ask.price)+'</td><td>'+fmt(x.ask.size)+' contracts</td></tr>').join("")+'</tbody></table></div>';
+}
+async function readLiquidity(symbol){
+ const result=await getJSON(API+"/l2orderbook/"+encodeURIComponent(symbol)+"?depth=20");
+ const bids=Array.isArray(result.buy)?result.buy:[],asks=Array.isArray(result.sell)?result.sell:[];
+ const largest=a=>a.map(x=>({price:n(x.price),size:n(x.size)})).filter(x=>x.price>0&&x.size>0).sort((a,b)=>b.size-a.size)[0]||null;
+ return {symbol,bid:largest(bids),ask:largest(asks)};
+}
 function render(items,errors){
  const bulls=items.filter(x=>n(x.s.longScore)>=75&&n(x.s.longScore)-n(x.s.shortScore)>=20).sort((a,b)=>n(b.s.longScore)-n(a.s.longScore)).slice(0,15);
  const bears=items.filter(x=>n(x.s.shortScore)>=75&&n(x.s.shortScore)-n(x.s.longScore)>=20).sort((a,b)=>n(b.s.shortScore)-n(a.s.shortScore)).slice(0,15);
@@ -44,6 +56,8 @@ async function scanLists(){
    status.textContent="Hybrid scan "+Math.min(i+2,universe.length)+"/"+universe.length+" · "+results.length+" complete";
   }
   render(results,errors);
+  const liq=[];for(let i=0;i<universe.length;i+=5){const batch=await Promise.all(universe.slice(i,i+5).map(c=>readLiquidity(c.symbol).catch(()=>null)));liq.push(...batch.filter(Boolean));}
+  renderLiquidity(liq);
  }catch(e){status.textContent="Signal lists unavailable: "+e.message}
  finally{running=false}
 }
