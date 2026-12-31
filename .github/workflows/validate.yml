@@ -17,8 +17,9 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
-          for file in signal-engine.js multi-timeframe.js oi-funding.js chart-ai.js backtest.js; do
+          for file in signal-engine.js multi-timeframe.js oi-funding.js hybrid-intelligence.js chart-ai.js backtest.js; do
             node --check "$file"
           done
       - name: Test signal engine
         run: node tests/signal-engine.test.cjs
+          node tests/hybrid-intelligence.test.cjs
