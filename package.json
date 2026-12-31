@@ -1,0 +1,16 @@
+{
+  "name": "delta-ai-iq",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DELTA AI IQ Android signal intelligence app",
+  "scripts": {
+    "android:prepare": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}

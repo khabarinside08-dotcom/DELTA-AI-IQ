@@ -1,0 +1,26 @@
+name: Validate DELTA AI IQ
+on:
+  push:
+    branches: [main, feature/signal-filter-fix]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          for file in signal-engine.js multi-timeframe.js oi-funding.js hybrid-intelligence.js chart-ai.js backtest.js; do
+            node --check "$file"
+          done
+      - name: Test signal engine
+        run: |
+          node tests/signal-engine.test.cjs
+          node tests/hybrid-intelligence.test.cjs

@@ -1,0 +1,22 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx={window:{}};vm.runInNewContext(fs.readFileSync("signal-engine.js","utf8"),ctx);
+const engine=ctx.window.DeltaSignalEngine;
+assert.ok(engine&&typeof engine.calculate==="function");
+assert.throws(()=>engine.calculate([],"TEST"),/96 closed 15m candles/);
+const candles=[];let p=100;
+for(let i=0;i<96;i++){const o=p;p+=.12; candles.push({time:1700000000+i*900,open:o,high:p+.2,low:o-.1,close:p,volume:i===95?2500:1000+i});}
+const s=engine.calculate(candles,"TEST");
+assert.equal(s.timeframe,"15m");assert.equal(s.analysisWindow,"24H");assert.equal(s.candlesUsed,96);
+assert.ok(["LONG","SHORT","WAIT"].includes(s.side));
+assert.ok(Number.isFinite(s.score)&&s.score>=0&&s.score<=100);
+assert.ok(Number.isFinite(s.indicators.atr14)&&s.indicators.atr14>0);
+assert.ok(Number.isFinite(s.indicators.adx14));
+assert.ok(Number.isFinite(s.indicators.macd.histogram));
+assert.ok(Number.isFinite(s.indicators.ema20)&&Number.isFinite(s.indicators.ema50));
+assert.ok(Number.isFinite(s.indicators.vwap24h));
+assert.ok(["BULLISH","BEARISH"].includes(s.indicators.supertrend.trend));
+const plan=engine.calculateRiskPlan(candles,"LONG",p,1);
+assert.ok(plan&&plan.stopLoss<p&&plan.targets[0]>p);
+assert.deepEqual(Array.from(plan.riskReward),[1,2,3]);
+assert.equal(engine.calculateRiskPlan(candles,"LONG",p,0),null);
+console.log("24H / 96-candle signal engine tests passed.");

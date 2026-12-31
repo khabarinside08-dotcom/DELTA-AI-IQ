@@ -1,280 +1,34 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DELTA AI IQ | Futures Intelligence</title>
-
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#080d18;color:#e8edf7;font-family:Arial}
-header{padding:17px;background:#101a2c;border-bottom:1px solid #26344a}
-.logo{font-size:22px;font-weight:800;color:#36d6a3}
-.sub,small{font-size:11px;color:#91a6c1}
-main{max-width:1150px;margin:auto;padding:15px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-button,.back{background:#087e67;color:white;border:0;border-radius:8px;padding:11px 15px;font-weight:bold;text-decoration:none}
-button:disabled{opacity:.5}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}
-.card{background:#111c2e;border:1px solid #26364d;border-radius:12px;padding:14px;margin-bottom:12px}
-.value{font-size:21px;font-weight:bold;margin-top:8px}
-.green{color:#36d6a3}
-.red{color:#ff6579}
-.yellow{color:#ffd166}
-.signal{font-size:20px;font-weight:bold;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
-.metric{background:#0b1423;padding:10px;border-radius:8px;min-width:0}
-.metric b{display:block;margin-top:6px;overflow-wrap:anywhere;font-size:13px}
-.section{font-size:13px;color:#36d6a3;margin:15px 0 9px;font-weight:bold}
-.reason{font-size:12px;color:#a9bad0;line-height:1.6;margin-top:10px}
-#status{font-size:12px;color:#ffd166;margin:12px 0}
-#results{margin-top:15px}
-@media(min-width:700px){
-#results{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d18"><title>Futures Scanner | DELTA AI IQ</title><link rel="stylesheet" href="style.css"></head><body><header><a href="index.html" style="text-decoration:none;color:inherit"><div class="brand">◆ DELTA AI IQ</div><div class="subtitle">CRYPTO FUTURES INTELLIGENCE PLATFORM</div></a></header><main><div class="eyebrow">24-HOUR ANALYSIS · 96 CLOSED 15-MINUTE CANDLES</div><h1>Futures AI Scanner</h1><p class="muted">Top 25 high-volume perpetual futures by 24h turnover · qualified LONG / SHORT only · No auto-trading.</p><div class="grid"><div class="panel"><small>Scanned</small><div class="big" id="scanned">--</div></div><div class="panel"><small>LONG</small><div class="big green" id="longs">--</div></div><div class="panel"><small>SHORT</small><div class="big red" id="shorts">--</div></div><div class="panel"><small>WAIT / Error</small><div class="big yellow" id="waits">--</div></div></div><div class="toolbar"><h2>Signal Results</h2><button class="btn active" id="refresh" onclick="startScan()">↻ Refresh Scan</button></div><div class="filter-row" id="signalFilters"><button class="btn active" data-signal-filter="all">All Results</button><button class="btn" data-signal-filter="bull">Strong Bullish</button><button class="btn" data-signal-filter="bear">Strong Bearish</button></div><p class="note">Strong list rule: directional score ≥75/100 and lead ≥20 points. Safety-gated setups remain marked WAIT until all confirmations pass.</p><div id="status" class="note">Connecting to Delta Exchange…</div><div id="results"></div><p class="note">Signals are rule-based technical analysis, not guaranteed predictions. Verify market and risk before trading.</p></main><nav class="bottom"><a href="index.html"><span>⌂</span>Home</a><a class="active" href="signals.html"><span>◈</span>Scanner</a><a href="chart-ai.html"><span>▥</span>Chart AI</a><a href="journal.html"><span>▤</span>Journal</a><a href="settings.html"><span>⚙</span>Settings</a></nav><script src="signal-engine.js"></script><script src="oi-funding.js"></script><script src="hybrid-intelligence.js"></script><script>
+const API="https://api.india.delta.exchange/v2";let busy=false;const SETTINGS_KEY="delta_ai_iq_settings_v1";function getScannerSettings(){try{return {universe:[25,50,100].includes(Number(JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}").universe))?Number(JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}").universe):25,minScore:Number(JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}").minScore)||65,refreshMinutes:[5,15,30].includes(Number(JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}").refreshMinutes))?Number(JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}").refreshMinutes):15}}catch(e){return {universe:25,minScore:75,refreshMinutes:15}}}
+const fmt=n=>n===null||n===undefined||!Number.isFinite(Number(n))?"Unavailable":Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
+const metric=(k,v)=>'<div class="metric"><small>'+k+'</small><b>'+v+'</b></div>';
+let signalFilter="all",lastScanResults=[];
+function renderSignalResults(){
+ const chosen=lastScanResults.filter(x=>!x.error).filter(x=>{
+  if(signalFilter==="bull")return x.s.side==="LONG";
+  if(signalFilter==="bear")return x.s.side==="SHORT";
+  return ["LONG","SHORT"].includes(x.s.side);
+ });
+ const errors=signalFilter==="all"?lastScanResults.filter(x=>x.error):[];
+ document.getElementById("results").innerHTML=chosen.filter(x=>["LONG","SHORT"].includes(x.s.side)).map(x=>card(x.s,x.oi)).join("")+errors.map(x=>'<div class="panel"><b class="red">Data unavailable</b><p class="note">'+x.error+'</p></div>').join("");
+ document.querySelectorAll("#signalFilters button").forEach(b=>b.classList.toggle("active",b.dataset.signalFilter===signalFilter));
 }
-@media(max-width:520px){
-.stats{grid-template-columns:repeat(2,1fr)}
+document.querySelectorAll("#signalFilters button").forEach(b=>b.addEventListener("click",()=>{signalFilter=b.dataset.signalFilter;renderSignalResults()}));
+
+function card(s,oi){const i=s.indicators||{},o=oi||{},m=o.interpretation||{},side=s.side||"WAIT",cls=side==="LONG"?"green":"red";let h='<div class="panel"><div class="toolbar"><b>'+s.symbol+'</b><span class="pill">Hybrid Intelligence · 24H · 96 closed 15m candles</span></div><div class="eyebrow">SIGNAL</div><div class="big '+cls+'">'+side+' · '+s.score+'/100</div>';h+='<h2>Entry & Risk</h2><div class="grid">'+metric("Bullish",fmt(s.bullishPercent)+"%")+metric("Bearish",fmt(s.bearishPercent)+"%")+metric("Entry",fmt(s.entry))+metric("Stop Loss",fmt(s.stopLoss))+metric("T1",fmt(s.targets?.[0]))+metric("T2",fmt(s.targets?.[1]))+metric("T3",fmt(s.targets?.[2]))+metric("ATR 14",fmt(i.atr14))+'</div><h2>Hybrid Quant SMC v2 · Score Breakdown</h2><div class="grid">'+(s.scoreBreakdown||[]).map(g=>metric(g.name,(g.long+g.short)+"/"+g.weight+" · "+g.detail)).join("")+'</div><h2>Trend Context</h2><div class="grid">'+metric("RSI 14",fmt(i.rsi14))+metric("ADX 14",fmt(i.adx14))+metric("EMA 20",fmt(i.ema20))+metric("EMA 50",fmt(i.ema50))+'</div><h2>Derivatives Snapshot</h2><div class="grid">'+metric("Current OI",fmt(o.currentOI))+metric("OI change",o.oiChangePercent===null?"Unavailable":fmt(o.oiChangePercent)+"%")+metric("Funding",o.fundingPercent===null?"Unavailable":fmt(o.fundingPercent)+"%")+metric("Ticker bias",m.bias||"Unavailable")+'</div><p class="note">'+(m.explanation||"Derivatives snapshot unavailable")+'</p><p class="note">Reasons: '+((s.reasons||[]).join(" · ")||"No additional reason")+'</p></div>';return h}
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw Error("HTTP "+r.status);return r.json()}
+async function startScan(){if(busy)return;busy=true;const btn=document.getElementById("refresh"),status=document.getElementById("status"),box=document.getElementById("results");btn.disabled=true;box.innerHTML="";status.textContent="Loading live perpetual futures and tickers…";try{const [p,t]=await Promise.all([getJSON(API+"/products?contract_types=perpetual_futures&states=live"),getJSON(API+"/tickers?contract_types=perpetual_futures")]);if(!p.success||!t.success)throw Error("Delta API returned unsuccessful response");const allowed=new Set((p.result||[]).map(x=>x.symbol));const contracts=(t.result||[]).filter(x=>allowed.has(x.symbol)).map(x=>({symbol:x.symbol,volume:Number(x.turnover_usd??x.turnover??x.volume??0)})).filter(x=>Number.isFinite(x.volume)&&x.volume>0).sort((a,b)=>b.volume-a.volume).slice(0,getScannerSettings().universe);if(!contracts.length)throw Error("No eligible live perpetual tickers returned");document.getElementById("scanned").textContent=contracts.length;const out=[];let errors=0;for(let n=0;n<contracts.length;n++){const c=contracts[n];status.textContent="Analysing "+c.symbol+" ("+(n+1)+"/"+contracts.length+")";try{const candles=await window.DeltaSignalEngine.getCandles(c.symbol);const base=window.DeltaSignalEngine.calculate(candles,c.symbol);const oi=await window.DeltaOIFunding.getAnalysis(c.symbol).catch(()=>null);const s=window.DeltaHybridIntelligence.evaluate(candles,base,oi);if(s.side!=="WAIT"&&s.score<getScannerSettings().minScore){s.side="WAIT";s.stopLoss=null;s.targets=[];s.reasons.push("Below user minimum score setting");}out.push({s,oi})}catch(e){errors++;out.push({error:c.symbol+": "+e.message})}}const valid=out.filter(x=>x.s);
+// Persist each confirmed directional scanner signal once per closed candle.
+try{const key="delta_ai_iq_trade_journal_v1";const saved=JSON.parse(localStorage.getItem(key)||"[]");for(const item of valid){const s=item.s;if(!["LONG","SHORT"].includes(s.side)||!(Number(s.entry)>0)||!(Number(s.stopLoss)>0))continue;const id=s.symbol+"_"+s.side+"_"+s.candleTime;if(saved.some(t=>t.id===id))continue;saved.push({id,symbol:s.symbol,side:s.side,entry:s.entry,stopLoss:s.stopLoss,target1:s.targets?.[0]??null,target2:s.targets?.[1]??null,target3:s.targets?.[2]??null,score:s.score,bullishPercent:s.bullishPercent,bearishPercent:s.bearishPercent,createdAt:Date.now(),candleTime:s.candleTime,currentPrice:s.entry,status:"OPEN"});}localStorage.setItem(key,JSON.stringify(saved.slice(-500)));}catch(e){console.warn("Journal save unavailable",e)}
+valid.sort((a,b)=>b.s.score-a.s.score);const longs=valid.filter(x=>x.s.side==="LONG").length,shorts=valid.filter(x=>x.s.side==="SHORT").length;document.getElementById("longs").textContent=longs;document.getElementById("shorts").textContent=shorts;document.getElementById("waits").textContent=valid.length-longs-shorts+errors;lastScanResults=out;renderSignalResults();status.textContent="Scan finished · "+valid.length+" analysed · "+errors+" unavailable · "+new Date().toLocaleTimeString()}catch(e){status.textContent="SCAN ERROR: "+e.message;box.innerHTML='<div class="panel">'+e.message+'</div>'}finally{busy=false;btn.disabled=false}}
+// Automatic rescan every 15 minutes, aligned shortly after the next
+// 15m candle close. Manual refresh remains available.
+let nextScanTimer=null;
+function scheduleNextScan(){
+  if(nextScanTimer) clearTimeout(nextScanTimer);
+  const now=Date.now();
+  const interval=getScannerSettings().refreshMinutes*60*1000;const delay=interval-(now%interval)+5000;
+  nextScanTimer=setTimeout(async()=>{await startScan();scheduleNextScan()},delay);
 }
-</style>
-</head>
-
-<body>
-<header>
-<div class="logo">◆ DELTA AI IQ</div>
-<div class="sub">CRYPTO FUTURES INTELLIGENCE PLATFORM</div>
-</header>
-
-<main>
-<div class="top">
-<div>
-<h2>AI Futures Picks</h2>
-<small>15m Entry | 1H Trend | 4H Major Trend</small>
-</div>
-<a class="back" href="index.html">Market Home</a>
-</div>
-
-<div class="stats">
-<div class="card"><small>Scanned</small><div class="value" id="scanned">--</div></div>
-<div class="card"><small>LONG</small><div class="value green" id="longs">--</div></div>
-<div class="card"><small>SHORT</small><div class="value red" id="shorts">--</div></div>
-<div class="card"><small>WAIT</small><div class="value yellow" id="waits">--</div></div>
-</div>
-
-<div class="top">
-<h3>Top 10 Volume Signals</h3>
-<button id="refresh" onclick="startScan()">Refresh Scan</button>
-</div>
-
-<div id="status">Connecting...</div>
-<div id="results"></div>
-
-<p class="reason">
-Technical signals are not guaranteed predictions.
-No automatic trading or order execution.
-</p>
-</main>
-
-<script src="signal-engine.js"></script>
-<script src="oi-funding.js"></script>
-<script src="multi-timeframe.js"></script>
-
-<script>
-const API="https://api.india.delta.exchange/v2";
-let busy=false;
-
-const fmt=n=>
- n===null||n===undefined||!Number.isFinite(Number(n))
- ?"Unavailable"
- :Number(n).toLocaleString("en-US",{maximumFractionDigits:6});
-
-function metric(label,value){
- return `<div class="metric"><small>${label}</small><b>${value}</b></div>`;
-}
-
-function card(s,oi,mtf,finalSide){
- const i=s.indicators||{};
- const o=oi||{};
- const interpretation=o.interpretation||{};
-
- const one=mtf?.oneHour?.trend||"UNAVAILABLE";
- const four=mtf?.fourHour?.trend||"UNAVAILABLE";
-
- const error1=mtf?.oneHour?.error||"None";
- const error4=mtf?.fourHour?.error||"None";
-
- const cls=finalSide==="LONG"?"green":
-           finalSide==="SHORT"?"red":"yellow";
-
- return `
- <div class="card">
- <div class="top">
- <b>${s.symbol}</b>
- <small>LIVE FUTURES</small>
- </div>
-
- <div class="section">FINAL SIGNAL</div>
- <div class="signal ${cls}">${finalSide}</div>
-
- <div class="grid">
- ${metric("15m Technical",s.side)}
- ${metric("Score",s.score+"/85")}
- ${metric("1H Trend",one)}
- ${metric("4H Trend",four)}
- </div>
-
- <div class="section">ENTRY & STOP LOSS</div>
- <div class="grid">
- ${metric("Entry",fmt(s.entry))}
- ${metric("Stop Loss",fmt(s.stopLoss))}
- ${metric("ATR 14",fmt(i.atr14))}
- ${metric("RSI 14",fmt(i.rsi14))}
- ${metric("ADX 14",fmt(i.adx14))}
- ${metric("EMA 20",fmt(i.ema20))}
- </div>
-
- <div class="section">TARGETS</div>
- ${metric("T1 / T2 / T3",
- (s.targets||[]).length?s.targets.map(fmt).join(" / "):"Unavailable")}
-
- <div class="section">OI & FUNDING</div>
- <div class="grid">
- ${metric("Current OI",fmt(o.currentOI))}
- ${metric("OI Change",fmt(o.oiChangePercent))}
- ${metric("Funding",fmt(o.fundingPercent))}
- ${metric("Market Bias",interpretation.bias||"UNAVAILABLE")}
- </div>
-
- <div class="reason">${interpretation.explanation||"OI data unavailable"}</div>
- <div class="reason"><b>1H API:</b> ${error1}</div>
- <div class="reason"><b>4H API:</b> ${error4}</div>
- <div class="reason"><b>15m:</b> ${(s.reasons||[]).join(", ")}</div>
- </div>`;
-}
-
-async function getJSON(url){
- const r=await fetch(url);
- if(!r.ok)throw Error("HTTP "+r.status);
- return r.json();
-}
-
-async function startScan(){
- if(busy)return;
- busy=true;
-
- const btn=document.getElementById("refresh");
- btn.disabled=true;
-
- const status=document.getElementById("status");
- const resultsBox=document.getElementById("results");
-
- status.textContent="Fetching Delta futures...";
- resultsBox.innerHTML="";
-
- try{
- const [p,t]=await Promise.all([
- getJSON(API+"/products?contract_types=perpetual_futures&states=live&page_size=200"),
- getJSON(API+"/tickers?contract_types=perpetual_futures")
- ]);
-
- if(!p.success||!t.success)throw Error("Delta API response error");
-
- const allowed=new Set((p.result||[]).map(x=>x.symbol));
-
- const contracts=(t.result||[])
- .filter(x=>allowed.has(x.symbol))
- .map(x=>({
- symbol:x.symbol,
- volume:Number(x.turnover_usd||x.turnover||x.volume||0)
- }))
- .filter(x=>x.volume>0)
- .sort((a,b)=>b.volume-a.volume)
- .slice(0,10);
-
- if(!contracts.length)throw Error("No live contracts found");
-
- document.getElementById("scanned").textContent=contracts.length;
-
- const results=[];
-
- for(let i=0;i<contracts.length;i++){
- const c=contracts[i];
-
- status.textContent="Analyzing "+c.symbol+" ("+(i+1)+"/"+contracts.length+")";
-
- try{
- const signal=await window.DeltaSignalEngine.getSignal(c.symbol);
-
- let oi=null;
- let mtf=null;
-
- try{
- oi=await window.DeltaOIFunding.getAnalysis(c.symbol);
- }catch(e){
- console.warn("OI error",e);
- }
-
- try{
- mtf=await window.DeltaMultiTimeframe.analyze(c.symbol);
- }catch(e){
- console.warn("MTF error",e);
- }
-
- let finalSide="WAIT";
-
- if(
- signal.side==="LONG" &&
- mtf?.oneHour?.trend==="BULLISH" &&
- mtf?.fourHour?.trend==="BULLISH"
- ){
- finalSide="LONG";
- }
-
- if(
- signal.side==="SHORT" &&
- mtf?.oneHour?.trend==="BEARISH" &&
- mtf?.fourHour?.trend==="BEARISH"
- ){
- finalSide="SHORT";
- }
-
- results.push({signal,oi,mtf,finalSide});
-
- }catch(e){
- console.error(c.symbol,e);
- resultsBox.innerHTML+=
- `<div class="card">${c.symbol}: ${e.message}</div>`;
- }
- }
-
- results.sort((a,b)=>b.signal.score-a.signal.score);
-
- const longs=results.filter(x=>x.finalSide==="LONG").length;
- const shorts=results.filter(x=>x.finalSide==="SHORT").length;
- const waits=results.length-longs-shorts;
-
- document.getElementById("longs").textContent=longs;
- document.getElementById("shorts").textContent=shorts;
- document.getElementById("waits").textContent=waits;
-
- resultsBox.innerHTML=
- results.map(x=>card(x.signal,x.oi,x.mtf,x.finalSide)).join("")+
- resultsBox.innerHTML;
-
- status.textContent=
- "Scan complete: "+results.length+" valid contracts.";
-
- }catch(e){
- status.textContent="SCAN ERROR: "+e.message;
- console.error(e);
- }finally{
- busy=false;
- btn.disabled=false;
- }
-}
-
-startScan();
-</script>
-
-</body>
-</html>
+startScan().finally(scheduleNextScan);
+</script></body></html>
