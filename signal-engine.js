@@ -266,17 +266,24 @@
     if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
     const score = Math.max(longScore, shortScore);
+    // Balanced threshold: avoid an unnecessarily restrictive 70/85 gate.
+    // This does NOT force a trade; direction must still have a clear score lead.
+    const MIN_SIGNAL_SCORE = 65;
     const candidateSide =
-      score >= 70 && longScore > shortScore ? "LONG" :
-      score >= 70 && shortScore > longScore ? "SHORT" :
+      score >= MIN_SIGNAL_SCORE && longScore > shortScore ? "LONG" :
+      score >= MIN_SIGNAL_SCORE && shortScore > longScore ? "SHORT" :
       "WAIT";
 
-    // Higher-level trend filters deliberately veto conflicting 15m setups.
-    const longConfirmed = price > e200[last] && price > vwapValue && supertrendValue.trend === "BULLISH";
-    const shortConfirmed = price < e200[last] && price < vwapValue && supertrendValue.trend === "BEARISH";
-    const side = candidateSide === "LONG" && longConfirmed ? "LONG" :
-                 candidateSide === "SHORT" && shortConfirmed ? "SHORT" : "WAIT";
-    if (candidateSide !== "WAIT" && side === "WAIT") reasons.push("15m EMA200, VWAP and Supertrend are not aligned");
+    // Require 2 of 3 independent 15m trend checks. Missing VWAP is not
+    // treated as bearish; it is excluded from the vote rather than fabricated.
+    const longChecks = [price > e200[last], vwapValue === null ? null : price > vwapValue, supertrendValue.trend === "BULLISH"];
+    const shortChecks = [price < e200[last], vwapValue === null ? null : price < vwapValue, supertrendValue.trend === "BEARISH"];
+    const longVotes = longChecks.filter(v => v === true).length;
+    const shortVotes = shortChecks.filter(v => v === true).length;
+    const side = candidateSide === "LONG" && longVotes >= 2 ? "LONG" :
+                 candidateSide === "SHORT" && shortVotes >= 2 ? "SHORT" : "WAIT";
+    if (candidateSide !== "WAIT" && side === "WAIT") reasons.push("15m trend alignment below 2-of-3 confirmation");
+    if (candidateSide !== "WAIT" && side !== "WAIT") reasons.push("15m trend alignment confirmed (2-of-3)");
 
     const riskPlan = side === "WAIT" ? null : calculateRiskPlan(candles, side, price, atrValue);
     const finalSide = side !== "WAIT" && !riskPlan ? "WAIT" : side;
