@@ -279,6 +279,8 @@
       rawScore >= MIN_SIGNAL_SCORE && longScore > shortScore ? "LONG" :
       rawScore >= MIN_SIGNAL_SCORE && shortScore > longScore ? "SHORT" :
       "WAIT";
+    if (rawScore < MIN_SIGNAL_SCORE) reasons.push("Directional score below entry threshold (" + rawScore + "/85; minimum " + MIN_SIGNAL_SCORE + "/85)");
+    else if (longScore === shortScore) reasons.push("No directional advantage: LONG and SHORT scores are tied");
 
     // Require 2 of 3 independent 15m trend checks. Missing VWAP is not
     // treated as bearish; it is excluded from the vote rather than fabricated.
