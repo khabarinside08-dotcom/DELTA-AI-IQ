@@ -288,6 +288,54 @@
     };
   }
 
+
+  // Apply independently fetched derivatives and higher-timeframe context.
+  // Missing confirmation data fails closed to WAIT; it is never fabricated.
+  function applyContext(signal, oi, mtf) {
+    const result = JSON.parse(JSON.stringify(signal));
+    const one = mtf && mtf.oneHour ? mtf.oneHour.trend : "UNAVAILABLE";
+    const four = mtf && mtf.fourHour ? mtf.fourHour.trend : "UNAVAILABLE";
+    const funding = oi && Number.isFinite(oi.fundingRate) ? oi.fundingRate : null;
+    const reasons = result.reasons || [];
+    let blocked = false;
+
+    if (result.side !== "WAIT") {
+      if (one === "UNAVAILABLE" || four === "UNAVAILABLE" || one === "NEUTRAL" || four === "NEUTRAL") {
+        reasons.push("1H/4H confirmation unavailable or neutral");
+        blocked = true;
+      } else if (result.side === "LONG" && (one !== "BULLISH" || four !== "BULLISH")) {
+        reasons.push("1H/4H trend does not confirm LONG");
+        blocked = true;
+      } else if (result.side === "SHORT" && (one !== "BEARISH" || four !== "BEARISH")) {
+        reasons.push("1H/4H trend does not confirm SHORT");
+        blocked = true;
+      }
+      // Extreme funding is a crowding warning, not a directional signal.
+      if (funding !== null && result.side === "LONG" && funding >= 0.001) {
+        reasons.push("Extreme positive funding: crowded LONG risk");
+        blocked = true;
+      } else if (funding !== null && result.side === "SHORT" && funding <= -0.001) {
+        reasons.push("Extreme negative funding: crowded SHORT risk");
+        blocked = true;
+      }
+    }
+
+    if (blocked) {
+      result.side = "WAIT";
+      result.stopLoss = null;
+      result.targets = [];
+    }
+    result.context = {
+      oneHourTrend: one,
+      fourHourTrend: four,
+      openInterestChangePercent: oi && Number.isFinite(oi.oiChangePercent) ? oi.oiChangePercent : null,
+      fundingRate: funding,
+      derivativesDataAvailable: !!(oi && oi.dataStatus && oi.dataStatus.ticker)
+    };
+    result.reasons = reasons;
+    return result;
+  }
+
   async function getCandles(symbol) {
     const end = Math.floor(Date.now() / 1000);
     const start = end - INTERVAL * CANDLE_COUNT;
