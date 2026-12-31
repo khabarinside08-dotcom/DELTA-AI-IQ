@@ -1,0 +1,36 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const context = { window: {} };
+vm.runInNewContext(fs.readFileSync("signal-engine.js", "utf8"), context);
+const engine = context.window.DeltaSignalEngine;
+assert.ok(engine && typeof engine.calculate === "function", "signal engine exposes calculate");
+assert.throws(() => engine.calculate([], "TEST"), /Insufficient candle history/, "rejects insufficient history");
+const candles = [];
+let close = 100;
+for (let i = 0; i < 360; i++) {
+  const drift = i < 250 ? 0.12 : (i % 7 === 0 ? -0.04 : 0.10);
+  const open = close;
+  close += drift;
+  candles.push({
+    time: 1700000000 + i * 900,
+    open,
+    high: Math.max(open, close) + 0.08,
+    low: Math.min(open, close) - 0.08,
+    close,
+    volume: 1000 + i * 2
+  });
+}
+const first = engine.calculate(candles.slice(0, 300), "TEST");
+assert.ok(["LONG", "SHORT", "WAIT"].includes(first.side), "returns an allowed direction");
+assert.ok(Number.isFinite(first.score), "score is finite");
+assert.ok(Number.isFinite(first.indicators.atr14) && first.indicators.atr14 > 0, "ATR is positive");
+assert.ok(Number.isFinite(first.indicators.adx14), "ADX is finite");
+assert.ok(Number.isFinite(first.indicators.macd.histogram), "MACD histogram is finite");
+const repeat = engine.calculate(candles.slice(0, 300), "TEST");
+assert.equal(first.side, repeat.side, "same closed-candle input gives deterministic side");
+assert.equal(first.score, repeat.score, "same input gives deterministic score");
+const later = engine.calculate(candles.slice(0, 360), "TEST");
+assert.equal(first.candleTime, candles[299].time, "signal timestamp matches last input candle");
+assert.equal(later.candleTime, candles[359].time, "later calculation uses later candle only");
+console.log("Signal engine tests passed.");
