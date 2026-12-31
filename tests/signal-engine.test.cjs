@@ -34,6 +34,32 @@ assert.ok(Number.isFinite(first.indicators.supertrend.value), "Supertrend band i
 const repeat = engine.calculate(candles.slice(0, 300), "TEST");
 assert.equal(first.side, repeat.side, "same closed-candle input gives deterministic side");
 assert.equal(first.score, repeat.score, "same input gives deterministic score");
+const bullishContext = engine.applyContext(
+  {side:"LONG", score:80, stopLoss:99, targets:[102,104,106], reasons:[]},
+  {fundingRate:0.0001, oiChangePercent:2, dataStatus:{ticker:true}},
+  {oneHour:{trend:"BULLISH"}, fourHour:{trend:"BULLISH"}}
+);
+assert.equal(bullishContext.side, "LONG", "aligned higher timeframe context confirms LONG");
+const opposingContext = engine.applyContext(
+  {side:"LONG", score:80, stopLoss:99, targets:[102,104,106], reasons:[]},
+  {fundingRate:0.0001, oiChangePercent:2, dataStatus:{ticker:true}},
+  {oneHour:{trend:"BEARISH"}, fourHour:{trend:"BULLISH"}}
+);
+assert.equal(opposingContext.side, "WAIT", "conflicting higher timeframe blocks LONG");
+assert.equal(opposingContext.stopLoss, null, "blocked signal has no active stop");
+const missingContext = engine.applyContext(
+  {side:"SHORT", score:80, stopLoss:101, targets:[98,96,94], reasons:[]},
+  null,
+  {oneHour:{trend:"UNAVAILABLE"}, fourHour:{trend:"BEARISH"}}
+);
+assert.equal(missingContext.side, "WAIT", "missing confirmation data fails closed");
+const crowdedLong = engine.applyContext(
+  {side:"LONG", score:80, stopLoss:99, targets:[102,104,106], reasons:[]},
+  {fundingRate:0.002, oiChangePercent:2, dataStatus:{ticker:true}},
+  {oneHour:{trend:"BULLISH"}, fourHour:{trend:"BULLISH"}}
+);
+assert.equal(crowdedLong.side, "WAIT", "extreme positive funding blocks crowded LONG");
+
 const later = engine.calculate(candles.slice(0, 360), "TEST");
 assert.equal(first.candleTime, candles[299].time, "signal timestamp matches last input candle");
 assert.equal(later.candleTime, candles[359].time, "later calculation uses later candle only");
