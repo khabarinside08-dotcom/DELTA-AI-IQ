@@ -390,7 +390,8 @@
   window.DeltaSignalEngine = {
     getCandles,
     calculate,
-    getSignal
+    getSignal,
+    applyContext
   };
 })();
 
