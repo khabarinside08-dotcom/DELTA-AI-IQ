@@ -1,0 +1,50 @@
+/* DELTA AI IQ Hybrid Quant SMC v2. Explainable 100-point model. */
+(()=>{"use strict";
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function evaluate(candles,base,oi,mtf){
+ if(!Array.isArray(candles)||candles.length<220)throw Error("Need 220 closed 15m candles");
+ const i=base.indicators||{},last=candles[candles.length-1],price=last.close,atr=Number(i.atr14),rsi=Number(i.rsi14),adx=Number(i.adx14);
+ let L=0,S=0;const groups=[],reasons=[];
+ const add=(name,w,side,detail,available=true)=>{const l=available&&side==="LONG"?w:0,s=available&&side==="SHORT"?w:0;L+=l;S+=s;groups.push({name,weight:w,long:l,short:s,available,detail});if(detail)reasons.push(detail)};
+ const bull=price>i.ema200&&i.ema20>i.ema50&&i.supertrend?.trend==="BULLISH";
+ const bear=price<i.ema200&&i.ema20<i.ema50&&i.supertrend?.trend==="BEARISH";
+ const one=mtf?.oneHour?.trend||"UNAVAILABLE",four=mtf?.fourHour?.trend||"UNAVAILABLE";
+ const oneBull=one==="BULLISH",fourBull=four==="BULLISH",oneBear=one==="BEARISH",fourBear=four==="BEARISH";
+ const conflict=(bull&&(oneBear||fourBear))||(bear&&(oneBull||fourBull));
+ const trend=bull&&(oneBull||fourBull)&&!(oneBear||fourBear)?"LONG":bear&&(oneBear||fourBear)&&!(oneBull||fourBull)?"SHORT":null;
+ add("Trend + 1H/4H",20,trend,trend?"15m trend and HTF aligned":conflict?"Higher timeframe conflict":"Trend alignment incomplete",bull||bear);
+ const range=candles.slice(-21,-1),hi=Math.max(...range.map(x=>x.high)),lo=Math.min(...range.map(x=>x.low));
+ const bos=price>hi?"LONG":price<lo?"SHORT":null;
+ add("Market structure / BOS",20,bos,bos==="LONG"?"Bullish break of 20-bar high":bos==="SHORT"?"Bearish break of 20-bar low":"No confirmed BOS");
+ const sweptLow=last.low<lo&&price>lo,sweptHigh=last.high>hi&&price<hi;
+ const sweep=sweptLow&&!sweptHigh?"LONG":sweptHigh&&!sweptLow?"SHORT":null;
+ add("Liquidity sweep",15,sweep,sweptLow?"Sell-side liquidity reclaimed":sweptHigh?"Buy-side liquidity rejected":"No confirmed sweep");
+ const volumes=candles.slice(-21,-1).map(x=>Number(x.volume)).filter(Number.isFinite),vAvg=avg(volumes);
+ const relVol=vAvg>0?Number(last.volume)/vAvg:null,vwapSide=Number.isFinite(i.vwap24h)?(price>i.vwap24h?"LONG":price<i.vwap24h?"SHORT":null):null;
+ const volumeSide=relVol!==null&&relVol>=1.2?vwapSide:null;
+ add("Volume + VWAP",15,volumeSide,relVol===null||!vwapSide?"Volume/VWAP unavailable":relVol>=1.2?relVol.toFixed(2)+"x volume confirms "+vwapSide:"Relative volume below 1.20x",relVol!==null&&!!vwapSide);
+ const oiChange=Number(oi?.oiChangePercent),priceChange=Number(oi?.priceChangePercent),funding=Number(oi?.fundingRate);
+ let oiSide=Number.isFinite(oiChange)&&Number.isFinite(priceChange)&&oiChange>0.5&&priceChange>0.15?"LONG":Number.isFinite(oiChange)&&Number.isFinite(priceChange)&&oiChange>0.5&&priceChange< -0.15?"SHORT":null;
+ let oiDetail=oiSide?"Hourly price + OI expansion supports "+oiSide:"No clear hourly price/OI expansion";
+ if(oiSide&&Number.isFinite(funding)&&((oiSide==="LONG"&&funding>=0.001)||(oiSide==="SHORT"&&funding<=-0.001))){oiSide=null;oiDetail="Crowded funding blocks confirmation"}
+ add("Open Interest + funding",10,oiSide,oiDetail,Number.isFinite(oiChange)&&Number.isFinite(priceChange));
+ const momentum=Number.isFinite(rsi)&&i.macd&&Number.isFinite(i.macd.histogram)&&rsi>50&&i.macd.histogram>0&&adx>=18?"LONG":Number.isFinite(rsi)&&i.macd&&Number.isFinite(i.macd.histogram)&&rsi<50&&i.macd.histogram<0&&adx>=18?"SHORT":null;
+ add("Momentum RSI/MACD/ADX",10,momentum,momentum?"Momentum aligned "+momentum:"Momentum not aligned",Number.isFinite(rsi)&&!!i.macd&&Number.isFinite(adx));
+ const atrPct=Number.isFinite(atr)&&price>0?atr/price*100:null,riskOk=atrPct!==null&&atrPct>=0.10&&atrPct<=4.5&&adx>=18;
+ const riskSide=riskOk?(L>S?"LONG":S>L?"SHORT":null):null;
+ add("ATR + risk quality",10,riskSide,riskOk?"ATR regime and ADX pass":"ATR/ADX risk filter failed",atrPct!==null&&Number.isFinite(adx));
+ const score=Math.round(Math.max(L,S)),edge=Math.abs(L-S),missing=one==="UNAVAILABLE"&&four==="UNAVAILABLE";
+ let side=score>=75&&edge>=20?(L>S?"LONG":"SHORT"):"WAIT";
+ if(conflict||missing)side="WAIT";
+ const plan=side!=="WAIT"?window.DeltaSignalEngine.calculateRiskPlan(candles,side,price,atr):null;
+ if(side!=="WAIT"&&!plan)side="WAIT";
+ if(conflict)reasons.push("Safety gate: HTF conflict");
+ if(missing)reasons.push("Safety gate: both HTFs unavailable");
+ if(score<75)reasons.push("Score below 75/100");
+ if(edge<20)reasons.push("Directional score gap below 20");
+ if(!plan&&score>=75&&!conflict&&!missing)reasons.push("No valid structure stop within 2.5 ATR");
+ const total=L+S;
+ return {...base,model:"HYBRID_QUANT_SMC_V2",side,score,longScore:L,shortScore:S,bullishPercent:total?Math.round(L/total*100):50,bearishPercent:total?100-Math.round(L/total*100):50,entry:price,stopLoss:plan?.stopLoss??null,riskAmount:plan?.risk??null,targets:plan?.targets??[],riskReward:plan?.riskReward??[],scoreBreakdown:groups,hybridMetrics:{relativeVolume:relVol,atrPercent:atrPct,bos:bos||"NONE",liquiditySweep:sweep||"NONE",oneHour:one,fourHour:four},reasons:[...new Set(reasons)],generatedAt:Date.now()};
+}
+window.DeltaHybridIntelligence={evaluate};
+})();
