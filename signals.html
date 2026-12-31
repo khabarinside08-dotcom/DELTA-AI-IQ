@@ -219,24 +219,19 @@ async function startScan(){
  }catch(e){
  console.warn("MTF error",e);
  }
+ // 15m engine decides entry direction. 1H/4H are context, not hard gates.
+ // Missing higher-timeframe data must not turn a valid 15m signal into WAIT.
+ let finalSide = signal.side;
+ const higherTimeframeConflict =
+   (finalSide === "LONG" &&
+     (mtf?.oneHour?.trend === "BEARISH" || mtf?.fourHour?.trend === "BEARISH")) ||
+   (finalSide === "SHORT" &&
+     (mtf?.oneHour?.trend === "BULLISH" || mtf?.fourHour?.trend === "BULLISH"));
 
- let finalSide="WAIT";
-
- if(
- signal.side==="LONG" &&
- mtf?.oneHour?.trend==="BULLISH" &&
- mtf?.fourHour?.trend==="BULLISH"
- ){
- finalSide="LONG";
+ if (higherTimeframeConflict) {
+   signal.reasons = [...(signal.reasons || []), "Higher-timeframe trend conflict: use extra caution"];
  }
 
- if(
- signal.side==="SHORT" &&
- mtf?.oneHour?.trend==="BEARISH" &&
- mtf?.fourHour?.trend==="BEARISH"
- ){
- finalSide="SHORT";
- }
 
  results.push({signal,oi,mtf,finalSide});
 
