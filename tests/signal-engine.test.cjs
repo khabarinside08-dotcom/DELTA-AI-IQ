@@ -24,6 +24,10 @@ for (let i = 0; i < 360; i++) {
 const first = engine.calculate(candles.slice(0, 300), "TEST");
 assert.ok(["LONG", "SHORT", "WAIT"].includes(first.side), "returns an allowed direction");
 assert.ok(Number.isFinite(first.score), "score is finite");
+assert.ok(first.score >= 0 && first.score <= 100, "score is normalized to 100 points");
+assert.equal(first.bullishPercent + first.bearishPercent, 100, "bullish and bearish percentages total 100");
+assert.ok(first.bullishPercent >= 0 && first.bullishPercent <= 100, "bullish percentage is bounded");
+assert.ok(first.bearishPercent >= 0 && first.bearishPercent <= 100, "bearish percentage is bounded");
 assert.ok(Number.isFinite(first.indicators.atr14) && first.indicators.atr14 > 0, "ATR is positive");
 assert.ok(Number.isFinite(first.indicators.adx14), "ADX is finite");
 assert.ok(Number.isFinite(first.indicators.macd.histogram), "MACD histogram is finite");
@@ -40,6 +44,12 @@ const bullishContext = engine.applyContext(
   {oneHour:{trend:"BULLISH"}, fourHour:{trend:"BULLISH"}}
 );
 assert.equal(bullishContext.side, "LONG", "aligned higher timeframe context confirms LONG");
+const oneTimeframeContext = engine.applyContext(
+  {side:"LONG", score:80, stopLoss:99, targets:[102,104,106], reasons:[]},
+  {fundingRate:0.0001, oiChangePercent:2, dataStatus:{ticker:true}},
+  {oneHour:{trend:"BULLISH"}, fourHour:{trend:"UNAVAILABLE"}}
+);
+assert.equal(oneTimeframeContext.side, "LONG", "one available confirming timeframe is sufficient when the other is unavailable");
 const opposingContext = engine.applyContext(
   {side:"LONG", score:80, stopLoss:99, targets:[102,104,106], reasons:[]},
   {fundingRate:0.0001, oiChangePercent:2, dataStatus:{ticker:true}},
