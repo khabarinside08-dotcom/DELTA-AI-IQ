@@ -3,7 +3,7 @@
 <body><header><a href="index.html" style="color:inherit;text-decoration:none"><div class="brand">◆ DELTA AI IQ</div><div class="subtitle">SYSTEM CONTROL CENTRE</div></a></header>
 <main><div class="eyebrow">CONFIGURATION & SYSTEM HEALTH</div><h1>Settings & Diagnostics</h1><p class="muted">Scanner preferences are saved on this device and applied on the next scan.</p>
 <section class="panel"><div class="toolbar"><h2>Scanner preferences</h2><span class="pill" id="saveState">Saved on this device</span></div>
-<label class="note" for="universe">Contracts to scan (highest 24h turnover)</label><select id="universe" style="display:block;width:100%;margin:7px 0 15px"><option value="10">Top 10 contracts</option><option value="20">Top 20 contracts</option><option value="50">Top 50 contracts</option><option value="100">Top 100 contracts</option></select>
+<label class="note" for="universe">Contracts to scan (highest 24h turnover)</label><select id="universe" style="display:block;width:100%;margin:7px 0 15px"><option value="25">Top 25 contracts</option><option value="50">Top 50 contracts</option><option value="100">Top 100 contracts</option></select>
 <label class="note" for="minScore">Minimum signal score: <b id="scoreValue">65/100</b></label><input id="minScore" type="range" min="65" max="90" step="5" value="65" style="display:block;width:100%;margin:8px 0 15px">
 <label class="note" for="refreshMinutes">Automatic scan interval</label><select id="refreshMinutes" style="display:block;width:100%;margin:7px 0 15px"><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option></select>
 <p class="note">Minimum score only controls which LONG/SHORT signals are promoted; it does not improve or guarantee win rate. Scanner continues to use closed 15-minute candles.</p><div class="toolbar"><button class="btn primary" id="save">Save settings</button><button class="btn" id="defaults">Restore defaults</button></div><p class="note" id="saveMessage" aria-live="polite">Current settings are stored locally on this device.</p></section>
@@ -12,9 +12,9 @@
 <section class="panel"><h2>Quick links</h2><div class="toolbar"><a class="btn" href="signals.html">Open AI Scanner</a><a class="btn" href="journal.html">Open Trade Journal</a><a class="btn" href="alerts.html">Alert centre</a></div></section>
 </main><nav class="bottom"><a href="index.html"><span>⌂</span>Home</a><a href="signals.html"><span>◈</span>Scanner</a><a href="chart-ai.html"><span>▥</span>Chart AI</a><a href="journal.html"><span>▤</span>Journal</a><a class="active" href="settings.html"><span>⚙</span>Settings</a></nav>
 <script>
-const KEY="delta_ai_iq_settings_v1",defaults={universe:10,minScore:65,refreshMinutes:15};
+const KEY="delta_ai_iq_settings_v1",defaults={universe:25,minScore:75,refreshMinutes:15};
 function read(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){return {...defaults}}}
-function loadForm(){const s=read();universe.value=String(s.universe);minScore.value=s.minScore;scoreValue.textContent=s.minScore+"/100";refreshMinutes.value=String(s.refreshMinutes)}
+function loadForm(){const s=read();if(![25,50,100].includes(Number(s.universe))){s.universe=25;localStorage.setItem(KEY,JSON.stringify(s));}universe.value=String(s.universe);minScore.value=s.minScore;scoreValue.textContent=s.minScore+"/100";refreshMinutes.value=String(s.refreshMinutes)}
 const universe=document.getElementById("universe"),minScore=document.getElementById("minScore"),scoreValue=document.getElementById("scoreValue"),refreshMinutes=document.getElementById("refreshMinutes");
 minScore.addEventListener("input",()=>scoreValue.textContent=minScore.value+"/100");
 document.getElementById("save").onclick=()=>{const s={universe:Number(universe.value),minScore:Number(minScore.value),refreshMinutes:Number(refreshMinutes.value)};localStorage.setItem(KEY,JSON.stringify(s));saveState.textContent="Saved";saveMessage.textContent="Settings saved. They will apply from the next scanner run.";};
