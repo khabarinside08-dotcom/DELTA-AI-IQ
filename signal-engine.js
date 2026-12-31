@@ -126,6 +126,49 @@
     };
   }
 
+
+  // Rolling 24-hour VWAP for 15-minute candles (96 bars).
+  function vwap(candles, period = 96) {
+    const sample = candles.slice(-period);
+    let pv = 0, volume = 0;
+    for (const candle of sample) {
+      const typical = (candle.high + candle.low + candle.close) / 3;
+      const vol = Number.isFinite(candle.volume) && candle.volume > 0 ? candle.volume : 0;
+      pv += typical * vol;
+      volume += vol;
+    }
+    return volume > 0 ? pv / volume : null;
+  }
+
+  // Classic ATR-based Supertrend. Returns the latest band and direction.
+  function supertrend(candles, period = 10, multiplier = 3) {
+    if (candles.length < period + 2) return null;
+    const trs = [];
+    for (let i = 1; i < candles.length; i++) {
+      const candle = candles[i], previous = candles[i - 1];
+      trs.push(Math.max(candle.high - candle.low, Math.abs(candle.high - previous.close), Math.abs(candle.low - previous.close)));
+    }
+    let finalUpper = null, finalLower = null, direction = 1, line = null;
+    for (let i = period - 1; i < trs.length; i++) {
+      const atrNow = average(trs.slice(i - period + 1, i + 1));
+      const candle = candles[i + 1];
+      const midpoint = (candle.high + candle.low) / 2;
+      const basicUpper = midpoint + multiplier * atrNow;
+      const basicLower = midpoint - multiplier * atrNow;
+      const previousClose = candles[i].close;
+      const upper = finalUpper === null || basicUpper < finalUpper || previousClose > finalUpper ? basicUpper : finalUpper;
+      const lower = finalLower === null || basicLower > finalLower || previousClose < finalLower ? basicLower : finalLower;
+      if (line !== null) {
+        if (direction === 1 && candle.close < lower) direction = -1;
+        else if (direction === -1 && candle.close > upper) direction = 1;
+      }
+      finalUpper = upper;
+      finalLower = lower;
+      line = direction === 1 ? lower : upper;
+    }
+    return line === null ? null : {value:line, trend:direction === 1 ? "BULLISH" : "BEARISH"};
+  }
+
   function calculate(candles, symbol) {
     if (!Array.isArray(candles) || candles.length < 100) {
       throw new Error("Insufficient candle history for " + symbol);
@@ -137,6 +180,7 @@
     const e20 = ema(closes, 20);
     const e50 = ema(closes, 50);
     const e100 = ema(closes, 100);
+    const e200 = ema(closes, 200);
     const last = closes.length - 1;
 
     const price = closes[last];
@@ -144,11 +188,13 @@
     const atrValue = atr(candles);
     const adxValue = adx(candles);
     const macdValue = macd(closes);
+    const vwapValue = vwap(candles);
+    const supertrendValue = supertrend(candles);
 
     if (
-      !e20[last] || !e50[last] || !e100[last] ||
+      !e20[last] || !e50[last] || !e100[last] || !e200[last] ||
       rsiValue === null || atrValue === null ||
-      adxValue === null || !macdValue ||
+      adxValue === null || !macdValue || !supertrendValue ||
       !Number.isFinite(price) || price <= 0
     ) {
       throw new Error("Indicator calculation incomplete");
@@ -188,6 +234,9 @@
 
     if (longScore > shortScore) reasons.push("Bullish trend");
     if (shortScore > longScore) reasons.push("Bearish trend");
+    reasons.push(price > e200[last] ? "Above EMA 200" : "Below EMA 200");
+    if (vwapValue !== null) reasons.push(price >= vwapValue ? "Above 24h VWAP" : "Below 24h VWAP");
+    reasons.push("Supertrend " + supertrendValue.trend);
     if (adxValue < 20) reasons.push("Weak trend strength");
     if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
@@ -216,6 +265,9 @@
         ema20: e20[last],
         ema50: e50[last],
         ema100: e100[last],
+        ema200: e200[last],
+        vwap24h: vwapValue,
+        supertrend: supertrendValue,
         rsi14: rsiValue,
         macd: macdValue,
         adx14: adxValue,
