@@ -61,12 +61,12 @@ const crowdedLong = engine.applyContext(
 assert.equal(crowdedLong.side, "WAIT", "extreme positive funding blocks crowded LONG");
 
 
-const longPlan = engine.calculateRiskPlan(candles.slice(0, 300), "LONG", 140, 1);
+const longPlan = engine.calculateRiskPlan(candles.slice(0, 300), "LONG", 140, 10);
 assert.ok(longPlan && longPlan.stopLoss < 140, "LONG stop is below entry");
 assert.ok(longPlan.targets[0] > 140 && longPlan.targets[1] > longPlan.targets[0] && longPlan.targets[2] > longPlan.targets[1], "LONG targets ascend");
 assert.ok(Math.abs((140 - longPlan.stopLoss) - longPlan.risk) < 1e-9, "LONG risk matches stop distance");
 assert.deepEqual(Array.from(longPlan.riskReward), [1, 2, 3], "targets use 1R, 2R, 3R");
-const shortPlan = engine.calculateRiskPlan(candles.slice(0, 300), "SHORT", 140, 1);
+const shortPlan = engine.calculateRiskPlan(candles.slice(0, 300), "SHORT", 140, 10);
 assert.ok(shortPlan && shortPlan.stopLoss > 140, "SHORT stop is above entry");
 assert.ok(shortPlan.targets[0] < 140 && shortPlan.targets[1] < shortPlan.targets[0] && shortPlan.targets[2] < shortPlan.targets[1], "SHORT targets descend");
 assert.equal(engine.calculateRiskPlan(candles.slice(0, 5), "LONG", 140, 1), null, "insufficient structure returns no risk plan");
