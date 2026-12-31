@@ -1,28 +1,44 @@
 (function () {
   "use strict";
 
-  const API = "https://api.india.delta.exchange/v2";
+  const APIS = [
+    "https://api.india.delta.exchange/v2",
+    "https://cdn.india.deltaex.org/v2",
+    "https://api.delta.exchange/v2"
+  ];
   const CONFIG = { "1h": 3600, "4h": 14400 };
   const BASE_INTERVAL = 900;
+
+  async function requestCandles(resolution, symbol, start, end, interval) {
+    let lastError = null;
+    for (const api of APIS) {
+      try {
+        const url = new URL(api + "/history/candles");
+        url.searchParams.set("resolution", resolution);
+        url.searchParams.set("symbol", symbol);
+        url.searchParams.set("start", String(start));
+        url.searchParams.set("end", String(end));
+        const response = await fetch(url.toString());
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const json = await response.json();
+        if (!json.success || !Array.isArray(json.result)) throw new Error("Invalid candle response");
+        const closedBefore = Math.floor(end / interval) * interval;
+        const candles = json.result.map(c => ({
+          time:Number(c.time), open:Number(c.open), high:Number(c.high),
+          low:Number(c.low), close:Number(c.close)
+        })).filter(c => Object.values(c).every(Number.isFinite) && c.close > 0 &&
+          c.time + interval <= closedBefore).sort((a,b)=>a.time-b.time);
+        if (candles.length) return candles;
+        throw new Error("No closed candles returned");
+      } catch (error) { lastError = error; }
+    }
+    throw lastError || new Error("All Delta candle endpoints failed");
+  }
 
   async function fetchCandles(symbol, resolution, interval, count) {
     const end = Math.floor(Date.now() / 1000);
     const start = end - interval * count;
-    const url = new URL(API + "/history/candles");
-    url.searchParams.set("resolution", resolution);
-    url.searchParams.set("symbol", symbol);
-    url.searchParams.set("start", String(start));
-    url.searchParams.set("end", String(end));
-    const response = await fetch(url.toString());
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    const json = await response.json();
-    if (!json.success || !Array.isArray(json.result)) throw new Error("Invalid candle API response");
-    const closedBefore = Math.floor(end / interval) * interval;
-    return json.result.map(c => ({
-      time:Number(c.time), open:Number(c.open), high:Number(c.high),
-      low:Number(c.low), close:Number(c.close)
-    })).filter(c => Object.values(c).every(Number.isFinite) && c.close > 0 &&
-      c.time + interval <= closedBefore).sort((a,b)=>a.time-b.time);
+    return requestCandles(resolution, symbol, start, end, interval);
   }
 
   // Fallback: build 1H/4H candles from real 15m Delta candles when the
@@ -32,21 +48,8 @@
     const barsNeeded = 110;
     const baseCount = Math.ceil(interval / BASE_INTERVAL);
     const start = end - interval * barsNeeded;
-    const url = new URL(API + "/history/candles");
-    url.searchParams.set("resolution", "15m");
-    url.searchParams.set("symbol", symbol);
-    url.searchParams.set("start", String(start));
-    url.searchParams.set("end", String(end));
-    const response = await fetch(url.toString());
-    if (!response.ok) throw new Error("15m fallback HTTP " + response.status);
-    const json = await response.json();
-    if (!json.success || !Array.isArray(json.result)) throw new Error("Invalid 15m fallback response");
+    const source = await requestCandles("15m", symbol, start, end, BASE_INTERVAL);
     const closedBefore = Math.floor(end / interval) * interval;
-    const source = json.result.map(c => ({
-      time:Number(c.time), open:Number(c.open), high:Number(c.high),
-      low:Number(c.low), close:Number(c.close)
-    })).filter(c => Object.values(c).every(Number.isFinite) && c.close > 0)
-      .sort((a,b)=>a.time-b.time);
     const groups = new Map();
     for (const candle of source) {
       const bucket = Math.floor(candle.time / interval) * interval;
