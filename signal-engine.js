@@ -265,13 +265,19 @@
     if (adxValue < 20) reasons.push("Weak trend strength");
     if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
-    const score = Math.max(longScore, shortScore);
-    // Balanced threshold: avoid an unnecessarily restrictive 70/85 gate.
-    // This does NOT force a trade; direction must still have a clear score lead.
+    const rawScore = Math.max(longScore, shortScore);
+    // Convert the original 85-point model to a clear 0-100 scale.
+    const score = Math.round(rawScore / 85 * 100);
+    // Directional breadth is normalized so Bullish + Bearish always equals 100%.
+    const directionalTotal = longScore + shortScore;
+    const bullishPercent = directionalTotal > 0
+      ? Math.round(longScore / directionalTotal * 100) : 50;
+    const bearishPercent = 100 - bullishPercent;
+    // Preserve the previous entry threshold (65/85) after score normalization.
     const MIN_SIGNAL_SCORE = 65;
     const candidateSide =
-      score >= MIN_SIGNAL_SCORE && longScore > shortScore ? "LONG" :
-      score >= MIN_SIGNAL_SCORE && shortScore > longScore ? "SHORT" :
+      rawScore >= MIN_SIGNAL_SCORE && longScore > shortScore ? "LONG" :
+      rawScore >= MIN_SIGNAL_SCORE && shortScore > longScore ? "SHORT" :
       "WAIT";
 
     // Require 2 of 3 independent 15m trend checks. Missing VWAP is not
@@ -294,6 +300,10 @@
       timeframe: "15m",
       side: finalSide,
       score,
+      bullishPercent,
+      bearishPercent,
+      longScore,
+      shortScore,
       entry: price,
       stopLoss: riskPlan ? riskPlan.stopLoss : null,
       riskAmount: riskPlan ? riskPlan.risk : null,
@@ -331,24 +341,27 @@
     let blocked = false;
 
     if (result.side !== "WAIT") {
-      const unavailable = one === "UNAVAILABLE" || four === "UNAVAILABLE";
+      const oneAvailable = one !== "UNAVAILABLE";
+      const fourAvailable = four !== "UNAVAILABLE";
       const opposite = result.side === "LONG"
         ? one === "BEARISH" || four === "BEARISH"
         : one === "BULLISH" || four === "BULLISH";
       const confirmations = result.side === "LONG"
         ? [one, four].filter(t => t === "BULLISH").length
         : [one, four].filter(t => t === "BEARISH").length;
-      // 15m is the entry trigger; 1H/4H are confluence filters.
-      // Require at least one higher timeframe to agree and neither to oppose.
-      if (unavailable) {
-        reasons.push("1H/4H data unavailable - confirmation pending");
-        blocked = true;
-      } else if (opposite) {
+      // 15m is the entry trigger. One confirmed higher timeframe is enough;
+      // missing data on the other timeframe is disclosed, never fabricated.
+      if (opposite) {
         reasons.push("Higher timeframe opposes the 15m setup");
+        blocked = true;
+      } else if (!oneAvailable && !fourAvailable) {
+        reasons.push("Both 1H and 4H data unavailable - confirmation pending");
         blocked = true;
       } else if (confirmations < 1) {
         reasons.push("Waiting for 1H or 4H trend confirmation");
         blocked = true;
+      } else if (!oneAvailable || !fourAvailable) {
+        reasons.push("One higher timeframe confirms; other timeframe unavailable");
       } else if (confirmations === 1) {
         reasons.push("One higher timeframe confirms; the other is neutral");
       } else {
