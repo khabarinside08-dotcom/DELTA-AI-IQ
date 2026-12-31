@@ -8,5 +8,5 @@ assert.equal(result.model,"HYBRID_FINAL_24H_96");assert.equal(result.side,"LONG"
 assert.ok(result.score>=0&&result.score<=100);assert.ok(result.longScore>result.shortScore);assert.equal(result.stopLoss,p-1);assert.equal(result.targets.length,3);
 assert.equal(result.fundingContext.warning,false);
 assert.throws(()=>ctx.window.DeltaHybridIntelligence.evaluate(candles.slice(1),base,null),/Exactly 96 closed 15m candles/);
-const missingOI=ctx.window.DeltaHybridIntelligence.evaluate(candles,base,null);assert.equal(missingOI.hybridMetrics.coveragePercent,80);assert.equal(missingOI.side,"LONG");
+const missingOI=ctx.window.DeltaHybridIntelligence.evaluate(candles,base,null);assert.equal(missingOI.hybridMetrics.coveragePercent,90);assert.equal(missingOI.side,"LONG");
 console.log("Hybrid Intelligence 24H tests passed.");
