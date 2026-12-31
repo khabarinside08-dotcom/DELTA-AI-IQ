@@ -47,10 +47,7 @@ async function scanLists(){
     try{
      const candles=await window.DeltaSignalEngine.getCandles(c.symbol);
      const base=window.DeltaSignalEngine.calculate(candles,c.symbol);
-     const [oi,mtf]=await Promise.all([window.DeltaOIFunding.getAnalysis(c.symbol).catch(()=>null),window.DeltaMultiTimeframe.analyze(c.symbol).catch(()=>null)]);
-     const s=window.DeltaHybridIntelligence.evaluate(candles,base,oi,mtf);
-     return {s,oi,mtf};
-    }catch(e){errors++;return null}
+     const oi=await window.DeltaOIFunding.getAnalysis(c.symbol).catch(()=>null);\n     const s=window.DeltaHybridIntelligence.evaluate(candles,base,oi);\n     return {s,oi,mtf:null};\n    }catch(e){errors++;return null}
    }));
    results.push(...batch.filter(Boolean));
    status.textContent="Hybrid scan "+Math.min(i+2,universe.length)+"/"+universe.length+" · "+results.length+" complete";
