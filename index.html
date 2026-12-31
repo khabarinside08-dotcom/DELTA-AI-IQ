@@ -1,1 +1,128 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DELTA AI IQ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d18;color:#e8edf7;font-family:Arial,sans-serif}
+header{padding:18px 16px;background:#101a2c;border-bottom:1px solid #26344a}
+.logo{font-size:23px;font-weight:800;color:#36d6a3}
+.sub{font-size:11px;color:#9aabc3;margin-top:5px}
+main{padding:15px;max-width:1200px;margin:auto}
+h2{font-size:17px;margin:20px 0 12px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.card{background:#111c2e;border:1px solid #24334a;border-radius:12px;padding:15px}
+.card small{color:#94a6c1}
+.value{font-size:21px;font-weight:bold;margin-top:9px}
+.green{color:#36d6a3}
+.red{color:#ff6579}
+nav{display:flex;gap:8px;overflow:auto;padding:12px 0}
+nav button,.filter{background:#19263b;color:#dce6f5;border:1px solid #34445d;border-radius:8px;padding:10px;white-space:nowrap}
+nav button.active,.filter.active{background:#087e67;border-color:#087e67}
+table{width:100%;border-collapse:collapse;min-width:550px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #25334a;font-size:12px}
+th{color:#91a6c1}
+.tablebox{overflow:auto;background:#111c2e;border-radius:12px}
+.status{color:#36d6a3;font-size:12px}
+.note{color:#91a6c1;font-size:12px;line-height:1.6}
+footer{text-align:center;padding:25px;color:#71839e;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">◆ DELTA AI IQ</div>
+<div class="sub">CRYPTO FUTURES INTELLIGENCE PLATFORM</div>
+</header>
+<main>
+<h2>Market Overview</h2>
+<div class="stats">
+<div class="card"><small>Live Futures Contracts</small><div class="value" id="total">--</div></div>
+<div class="card"><small>Market Status</small><div class="value green" id="status">CONNECTING</div></div>
+<div class="card"><small>Top Gainer</small><div class="value green" id="gainer">--</div></div>
+<div class="card"><small>Top Loser</small><div class="value red" id="loser">--</div></div>
+</div>
+<h2>Market Scanner</h2>
+<nav>
+<button class="active" onclick="show('all',this)">All Futures</button>
+<button onclick="show('gain',this)">Top Gainers</button>
+<button onclick="show('loss',this)">Top Losers</button>
+<button onclick="show('volume',this)">Top Volume</button>
+</nav>
+<div class="tablebox">
+<table>
+<thead><tr><th>CONTRACT</th><th>LAST PRICE</th><th>24H CHANGE</th><th>VOLUME</th><th>OPEN INTEREST</th></tr></thead>
+<tbody id="markets"><tr><td colspan="5">Loading live market data...</td></tr></tbody>
+</table>
+</div>
+<h2>AI Futures Intelligence</h2>
+<div class="stats">
+<div class="card"><small>AI Signal Engine</small><div class="value">READY</div></div>
+<div class="card"><small>Trading Mode</small><div class="value green">SIGNALS ONLY</div></div>
+</div>
+<p class="note">AI signals, entry, stop-loss, targets, market structure, OI and funding analysis will be added in the next development stages. No automatic order execution.</p>
+<p class="note" id="updated">Waiting for Delta Exchange data...</p>
+</main>
+<footer>DELTA AI IQ © 2026 | Independent Market Intelligence</footer>
+<script>
+const API="https://api.india.delta.exchange/v2";
+let data=[],mode="all";
+function num(v){return Number(v)||0}
+function show(m,b){
+mode=m;
+document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+b.classList.add("active");
+render();
+}
+function render(){
+let list=[...data];
+if(mode==="gain")list.sort((a,b)=>num(b.change)-num(a.change));
+if(mode==="loss")list.sort((a,b)=>num(a.change)-num(b.change));
+if(mode==="volume")list.sort((a,b)=>num(b.volume)-num(a.volume));
+if(mode==="all")list.sort((a,b)=>num(b.volume)-num(a.volume));
+document.getElementById("markets").innerHTML=list.slice(0,100).map(x=>`
+<tr>
+<td><b>${x.symbol}</b></td>
+<td>${num(x.price).toLocaleString("en-US")}</td>
+<td class="${num(x.change)>=0?'green':'red'}">${num(x.change).toFixed(2)}%</td>
+<td>${num(x.volume).toLocaleString("en-US",{maximumFractionDigits:0})}</td>
+<td>${num(x.oi).toLocaleString("en-US",{maximumFractionDigits:0})}</td>
+</tr>`).join("")||'<tr><td colspan="5">No live contracts found</td></tr>';
+}
+async function load(){
+try{
+const [p,t]=await Promise.all([
+fetch(API+"/products?contract_types=perpetual_futures&states=live").then(r=>r.json()),
+fetch(API+"/tickers").then(r=>r.json())
+]);
+if(!p.success||!t.success)throw Error("API response error");
+const products=p.result||[],tickers=t.result||[];
+const allowed=new Set(products.map(x=>x.symbol));
+data=tickers.filter(x=>allowed.has(x.symbol)).map(x=>({
+symbol:x.symbol,
+price:x.close||x.mark_price||0,
+change:x.mark_price_change_24h||x.price_change_24h||0,
+volume:x.volume||x.turnover||0,
+oi:x.oi||x.open_interest||0
+})).filter(x=>num(x.price)>0);
+if(!data.length)throw Error("No live ticker data");
+document.getElementById("total").textContent=data.length;
+let sorted=[...data].sort((a,b)=>num(b.change)-num(a.change));
+document.getElementById("gainer").textContent=sorted[0]?.symbol||"--";
+document.getElementById("loser").textContent=sorted[sorted.length-1]?.symbol||"--";
+document.getElementById("status").textContent="LIVE";
+document.getElementById("updated").textContent="Last updated: "+new Date().toLocaleTimeString();
+render();
+}catch(e){
+document.getElementById("status").textContent="API ERROR";
+document.getElementById("updated").textContent="Live data unavailable. Retrying... "+e.message;
+}
+}
+load();
+setInterval(load,30000);
+</script>
+</body>
+</html>
+
