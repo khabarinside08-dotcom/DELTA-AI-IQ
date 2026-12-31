@@ -62,7 +62,13 @@ const missingContext = engine.applyContext(
   null,
   {oneHour:{trend:"UNAVAILABLE"}, fourHour:{trend:"BEARISH"}}
 );
-assert.equal(missingContext.side, "WAIT", "missing confirmation data fails closed");
+assert.equal(missingContext.side, "SHORT", "one available confirming timeframe can confirm SHORT");
+const noTimeframeContext = engine.applyContext(
+  {side:"SHORT", score:80, stopLoss:101, targets:[98,96,94], reasons:[]},
+  null,
+  {oneHour:{trend:"UNAVAILABLE"}, fourHour:{trend:"UNAVAILABLE"}}
+);
+assert.equal(noTimeframeContext.side, "WAIT", "both unavailable higher timeframes keep the signal waiting");
 const crowdedLong = engine.applyContext(
   {side:"LONG", score:80, stopLoss:99, targets:[102,104,106], reasons:[]},
   {fundingRate:0.002, oiChangePercent:2, dataStatus:{ticker:true}},
