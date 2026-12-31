@@ -34,17 +34,23 @@ function evaluate(candles,base,oi,mtf){
  const riskSide=riskOk?(L>S?"LONG":S>L?"SHORT":null):null;
  add("ATR + risk quality",10,riskSide,riskOk?"ATR regime and ADX pass":"ATR/ADX risk filter failed",atrPct!==null&&Number.isFinite(adx));
  const score=Math.round(Math.max(L,S)),edge=Math.abs(L-S),missing=one==="UNAVAILABLE"&&four==="UNAVAILABLE";
+ const coverage=groups.filter(g=>g.available).reduce((sum,g)=>sum+g.weight,0);
  let side=score>=75&&edge>=20?(L>S?"LONG":"SHORT"):"WAIT";
- if(conflict||missing)side="WAIT";
+ if(conflict||missing||!riskOk||coverage<70)side="WAIT";
  const plan=side!=="WAIT"?window.DeltaSignalEngine.calculateRiskPlan(candles,side,price,atr):null;
- if(side!=="WAIT"&&!plan)side="WAIT";
+ const rr=plan?.riskReward;
+ const rr2=Array.isArray(rr)?Number(rr[1]):Number(rr?.t2??rr?.target2);
+ if(side!=="WAIT"&&(!plan||!Number.isFinite(rr2)||rr2<2))side="WAIT";
  if(conflict)reasons.push("Safety gate: HTF conflict");
  if(missing)reasons.push("Safety gate: both HTFs unavailable");
  if(score<75)reasons.push("Score below 75/100");
  if(edge<20)reasons.push("Directional score gap below 20");
+ if(!riskOk)reasons.push("Safety gate: ATR/ADX risk regime invalid");
+ if(coverage<70)reasons.push("Safety gate: data coverage below 70%");
+ if(side==="WAIT"&&plan&&(!Number.isFinite(rr2)||rr2<2))reasons.push("Safety gate: minimum 1:2 risk/reward not met");
  if(!plan&&score>=75&&!conflict&&!missing)reasons.push("No valid structure stop within 2.5 ATR");
  const total=L+S;
- return {...base,model:"HYBRID_QUANT_SMC_V2",side,score,longScore:L,shortScore:S,bullishPercent:total?Math.round(L/total*100):50,bearishPercent:total?100-Math.round(L/total*100):50,entry:price,stopLoss:plan?.stopLoss??null,riskAmount:plan?.risk??null,targets:plan?.targets??[],riskReward:plan?.riskReward??[],scoreBreakdown:groups,hybridMetrics:{relativeVolume:relVol,atrPercent:atrPct,bos:bos||"NONE",liquiditySweep:sweep||"NONE",oneHour:one,fourHour:four},reasons:[...new Set(reasons)],generatedAt:Date.now()};
+ return {...base,model:"HYBRID_QUANT_SMC_V2",side,score,longScore:L,shortScore:S,bullishPercent:total?Math.round(L/total*100):50,bearishPercent:total?100-Math.round(L/total*100):50,entry:price,stopLoss:plan?.stopLoss??null,riskAmount:plan?.risk??null,targets:plan?.targets??[],riskReward:plan?.riskReward??[],scoreBreakdown:groups,hybridMetrics:{coveragePercent:coverage,relativeVolume:relVol,atrPercent:atrPct,bos:bos||"NONE",liquiditySweep:sweep||"NONE",oneHour:one,fourHour:four},reasons:[...new Set(reasons)],generatedAt:Date.now()};
 }
 window.DeltaHybridIntelligence={evaluate};
 })();
