@@ -9,7 +9,7 @@
 
   const API = "https://api.india.delta.exchange/v2";
   const INTERVAL = 15 * 60;
-  const CANDLE_COUNT = 200;
+  const CANDLE_COUNT = 300;
 
   function average(values) {
     return values.reduce((a, b) => a + b, 0) / values.length;
@@ -169,6 +169,31 @@
     return line === null ? null : {value:line, trend:direction === 1 ? "BULLISH" : "BEARISH"};
   }
 
+
+  // Structure-aware risk plan: recent swing + ATR buffer, capped at 2.5 ATR.
+  function calculateRiskPlan(candles, side, entry, atrValue) {
+    if (!Array.isArray(candles) || candles.length < 10 ||
+        !Number.isFinite(entry) || entry <= 0 ||
+        !Number.isFinite(atrValue) || atrValue <= 0 ||
+        !["LONG", "SHORT"].includes(side)) return null;
+    const recent = candles.slice(-10);
+    const buffer = atrValue * 0.2;
+    const swingLow = Math.min(...recent.map(c => c.low));
+    const swingHigh = Math.max(...recent.map(c => c.high));
+    const stopLoss = side === "LONG"
+      ? Math.min(entry - atrValue * 1.5, swingLow - buffer)
+      : Math.max(entry + atrValue * 1.5, swingHigh + buffer);
+    const risk = side === "LONG" ? entry - stopLoss : stopLoss - entry;
+    if (!Number.isFinite(risk) || risk <= 0 || risk > atrValue * 2.5) return null;
+    const sign = side === "LONG" ? 1 : -1;
+    return {
+      stopLoss,
+      risk,
+      targets: [1, 2, 3].map(r => entry + sign * risk * r),
+      riskReward: [1, 2, 3]
+    };
+  }
+
   function calculate(candles, symbol) {
     if (!Array.isArray(candles) || candles.length < 100) {
       throw new Error("Insufficient candle history for " + symbol);
@@ -253,21 +278,20 @@
                  candidateSide === "SHORT" && shortConfirmed ? "SHORT" : "WAIT";
     if (candidateSide !== "WAIT" && side === "WAIT") reasons.push("Higher-timeframe trend filter not aligned");
 
-    const risk = atrValue * 1.5;
+    const riskPlan = side === "WAIT" ? null : calculateRiskPlan(candles, side, price, atrValue);
+    const finalSide = side !== "WAIT" && !riskPlan ? "WAIT" : side;
+    if (side !== "WAIT" && !riskPlan) reasons.push("Structure stop exceeds 2.5 ATR risk cap");
 
     return {
       symbol,
       timeframe: "15m",
-      side,
+      side: finalSide,
       score,
       entry: price,
-      stopLoss: side === "LONG" ? price - risk :
-                side === "SHORT" ? price + risk : null,
-      targets: side === "LONG"
-        ? [price + risk, price + risk * 2, price + risk * 3]
-        : side === "SHORT"
-          ? [price - risk, price - risk * 2, price - risk * 3]
-          : [],
+      stopLoss: riskPlan ? riskPlan.stopLoss : null,
+      riskAmount: riskPlan ? riskPlan.risk : null,
+      targets: riskPlan ? riskPlan.targets : [],
+      riskReward: riskPlan ? riskPlan.riskReward : [],
       indicators: {
         ema20: e20[last],
         ema50: e50[last],
@@ -375,7 +399,7 @@
     const closedBefore = Math.floor(Date.now() / 1000 / INTERVAL) * INTERVAL;
     const closed = candles.filter(c => c.time + INTERVAL <= closedBefore);
 
-    if (closed.length < 100) {
+    if (closed.length < 200) {
       throw new Error("Not enough closed 15m candles for " + symbol);
     }
 
