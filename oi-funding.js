@@ -15,7 +15,7 @@ const oi=tasks[1].status==="fulfilled"?lastTwo(tasks[1].value):[];
 const funding=tasks[2].status==="fulfilled"?lastTwo(tasks[2].value):[];const priceBars=tasks[3].status==="fulfilled"?lastTwo(tasks[3].value):[];
 const currentOI=n(ticker?.open_interest??ticker?.oi)??(oi.at(-1)?.close??null);
 const previousOI=oi.length>=2?oi.at(-2).close:null;
-const oiChange=currentOI!==null&&previousOI!==null&&previousOI!==0?(currentOI-previousOI)/Math.abs(previousOI)*100:null;
+const oiChange=oi.length>=2&&oi[0].close!==0?(oi[1].close-oi[0].close)/Math.abs(oi[0].close)*100:null;
 const fundingRate=n(ticker?.funding_rate)??(funding.at(-1)?.close??null);
 const priceChange=priceBars.length>=2&&priceBars[0].close!==0?(priceBars[1].close-priceBars[0].close)/Math.abs(priceBars[0].close)*100:null;
 const observations=[];if(oiChange!==null)observations.push("OI change between latest available hourly observations: "+oiChange.toFixed(3)+"%");if(fundingRate!==null)observations.push(fundingRate>0?"Positive funding: longs pay shorts":fundingRate<0?"Negative funding: shorts pay longs":"Funding approximately neutral");
