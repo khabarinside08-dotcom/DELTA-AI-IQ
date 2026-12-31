@@ -414,6 +414,7 @@
   window.DeltaSignalEngine = {
     getCandles,
     calculate,
+    calculateRiskPlan,
     getSignal,
     applyContext
   };
