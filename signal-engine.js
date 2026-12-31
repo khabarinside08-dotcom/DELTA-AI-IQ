@@ -241,10 +241,17 @@
     if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
     const score = Math.max(longScore, shortScore);
-    const side =
+    const candidateSide =
       score >= 75 && longScore > shortScore ? "LONG" :
       score >= 75 && shortScore > longScore ? "SHORT" :
       "WAIT";
+
+    // Higher-level trend filters deliberately veto conflicting 15m setups.
+    const longConfirmed = price > e200[last] && price > vwapValue && supertrendValue.trend === "BULLISH";
+    const shortConfirmed = price < e200[last] && price < vwapValue && supertrendValue.trend === "BEARISH";
+    const side = candidateSide === "LONG" && longConfirmed ? "LONG" :
+                 candidateSide === "SHORT" && shortConfirmed ? "SHORT" : "WAIT";
+    if (candidateSide !== "WAIT" && side === "WAIT") reasons.push("Higher-timeframe trend filter not aligned");
 
     const risk = atrValue * 1.5;
 
