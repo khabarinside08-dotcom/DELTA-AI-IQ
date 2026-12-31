@@ -267,8 +267,8 @@
 
     const score = Math.max(longScore, shortScore);
     const candidateSide =
-      score >= 75 && longScore > shortScore ? "LONG" :
-      score >= 75 && shortScore > longScore ? "SHORT" :
+      score >= 70 && longScore > shortScore ? "LONG" :
+      score >= 70 && shortScore > longScore ? "SHORT" :
       "WAIT";
 
     // Higher-level trend filters deliberately veto conflicting 15m setups.
@@ -276,7 +276,7 @@
     const shortConfirmed = price < e200[last] && price < vwapValue && supertrendValue.trend === "BEARISH";
     const side = candidateSide === "LONG" && longConfirmed ? "LONG" :
                  candidateSide === "SHORT" && shortConfirmed ? "SHORT" : "WAIT";
-    if (candidateSide !== "WAIT" && side === "WAIT") reasons.push("Higher-timeframe trend filter not aligned");
+    if (candidateSide !== "WAIT" && side === "WAIT") reasons.push("15m EMA200, VWAP and Supertrend are not aligned");
 
     const riskPlan = side === "WAIT" ? null : calculateRiskPlan(candles, side, price, atrValue);
     const finalSide = side !== "WAIT" && !riskPlan ? "WAIT" : side;
@@ -324,15 +324,28 @@
     let blocked = false;
 
     if (result.side !== "WAIT") {
-      if (one === "UNAVAILABLE" || four === "UNAVAILABLE" || one === "NEUTRAL" || four === "NEUTRAL") {
-        reasons.push("1H/4H confirmation unavailable or neutral");
+      const unavailable = one === "UNAVAILABLE" || four === "UNAVAILABLE";
+      const opposite = result.side === "LONG"
+        ? one === "BEARISH" || four === "BEARISH"
+        : one === "BULLISH" || four === "BULLISH";
+      const confirmations = result.side === "LONG"
+        ? [one, four].filter(t => t === "BULLISH").length
+        : [one, four].filter(t => t === "BEARISH").length;
+      // 15m is the entry trigger; 1H/4H are confluence filters.
+      // Require at least one higher timeframe to agree and neither to oppose.
+      if (unavailable) {
+        reasons.push("1H/4H data unavailable - confirmation pending");
         blocked = true;
-      } else if (result.side === "LONG" && (one !== "BULLISH" || four !== "BULLISH")) {
-        reasons.push("1H/4H trend does not confirm LONG");
+      } else if (opposite) {
+        reasons.push("Higher timeframe opposes the 15m setup");
         blocked = true;
-      } else if (result.side === "SHORT" && (one !== "BEARISH" || four !== "BEARISH")) {
-        reasons.push("1H/4H trend does not confirm SHORT");
+      } else if (confirmations < 1) {
+        reasons.push("Waiting for 1H or 4H trend confirmation");
         blocked = true;
+      } else if (confirmations === 1) {
+        reasons.push("One higher timeframe confirms; the other is neutral");
+      } else {
+        reasons.push("1H + 4H trend confirmation aligned");
       }
       // Extreme funding is a crowding warning, not a directional signal.
       if (funding !== null && result.side === "LONG" && funding >= 0.001) {
