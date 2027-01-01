@@ -177,9 +177,13 @@
     else if (macdValue.histogram < 0) shortScore += 15;
 
     if (adxValue >= 25) {
-      if (longScore > shortScore) longScore += 10;
-      else if (shortScore > longScore) shortScore += 10;
+      if (longScore > shortScore) longScore += 15;
+      else if (shortScore > longScore) shortScore += 15;
     }
+
+    // Short-term candle momentum adds the final 10 points.
+    if (closes[last] > closes[last - 1]) longScore += 10;
+    else if (closes[last] < closes[last - 1]) shortScore += 10;
 
     if (currentVolume > avgVolume) {
       if (longScore > shortScore) longScore += 10;
@@ -203,7 +207,7 @@
       symbol,
       timeframe: "15m",
       side,
-      score,
+      score: Math.min(100, Math.round(score)),
       entry: price,
       stopLoss: side === "LONG" ? price - risk :
                 side === "SHORT" ? price + risk : null,
