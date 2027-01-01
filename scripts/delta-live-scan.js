@@ -86,6 +86,17 @@ async function analyzeContract(contract) {
     mtf: mtf ? { daily: mtf.daily.trend, fourHour: mtf.fourHour.trend, oneHour: mtf.oneHour.trend } : null,
     oi: oi ? { bias: oi.interpretation.bias, exactFourHourWindow: oi.alignment.exactFourHourWindow } : null,
     entryGrade: entry?.grade || "UNAVAILABLE",
+    entryDiagnostics: entry ? {
+      status: entry.status, reason: entry.reason, distanceATR: entry.distanceATR,
+      rsiExtreme: entry.rsiExtreme, mtfAligned: entry.mtfAligned,
+      structureAligned: entry.structureAligned, candleAligned: entry.candleAligned,
+      breakout: entry.breakout
+    } : null,
+    structure: structure ? {
+      trend: structure.trend, event: structure.event, liquidity: structure.liquidity
+    } : null,
+    hybridChecks: hybrid?.checks || null,
+    hybridReasons: hybrid?.reasons || [],
     errors, elapsedMs: Date.now() - started
   };
 }
