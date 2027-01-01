@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DELTA AI IQ — Data Audit</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#071311;color:#e8f4f1}
+    *{box-sizing:border-box}body{margin:0;padding:20px;max-width:1050px;margin-inline:auto}
+    h1{font-size:24px;margin:8px 0}p{color:#9db7b0;line-height:1.5}
+    .panel{background:#10221f;border:1px solid #24443d;border-radius:14px;padding:16px;margin:16px 0}
+    input,button{font:inherit;border-radius:9px;padding:12px;border:1px solid #365c52}
+    input{background:#071a16;color:#fff;width:min(100%,260px);text-transform:uppercase}
+    button{background:#1b7865;color:white;font-weight:700;cursor:pointer;margin-left:8px}
+    button:disabled{opacity:.55;cursor:wait}.muted{color:#8da9a1;font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .tile{background:#0a1916;border:1px solid #29443d;border-radius:10px;padding:12px}
+    .tile h3{margin:0 0 8px;font-size:15px}.status{font-weight:800}
+    .pass{color:#65d6a5}.check{color:#f5c66b}.bad{color:#ff8585}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#06110f;padding:14px;border-radius:10px;font-size:12px}
+    @media(max-width:520px){body{padding:14px}button{margin:10px 0 0;width:100%}}
+  </style>
+</head>
+<body>
+  <h1>DELTA AI IQ — Live Data Audit</h1>
+  <p>Read-only diagnostics against Delta Exchange public market-data endpoints. This page does not change signals, trades, settings, or the main dashboard.</p>
+  <section class="panel">
+    <label for="symbol">Delta futures symbol</label><br><br>
+    <input id="symbol" value="BTCUSD" autocomplete="off" spellcheck="false">
+    <button id="run">Run live audit</button>
+    <p class="muted">Checks closed 15m / 1h / 4h candles, history depth, freshness, OHLC integrity, gaps, duplicates and timestamp-aligned OI/funding series.</p>
+    <div id="summary" aria-live="polite"></div>
+  </section>
+  <section id="results" class="grid"></section>
+  <section class="panel">
+    <h3>Raw audit report</h3>
+    <pre id="raw">Run an audit to view the real API response checks.</pre>
+  </section>
+  <script src="./data-audit.js"></script>
+  <script>
+    const button = document.getElementById("run");
+    const summary = document.getElementById("summary");
+    const results = document.getElementById("results");
+    const raw = document.getElementById("raw");
+    function tile(title, item) {
+      const status = item.status || "CHECK";
+      const cls = status === "PASS" ? "pass" : status === "UNAVAILABLE" || status === "INSUFFICIENT" ? "bad" : "check";
+      const c = item.checks || {};
+      const lines = item.error ? [item.error] : [
+        "Closed candles: " + (c.closedCount ?? "—"),
+        "Enough history (≥100): " + (c.sufficientHistory ? "Yes" : "No"),
+        "Fresh: " + (c.fresh ? "Yes" : "No"),
+        "OHLC valid: " + (c.ohlcValid ? "Yes" : "No"),
+        "Gaps: " + (c.gapCount ?? "—"),
+        "Duplicates: " + (c.duplicates ?? "—")
+      ];
+      return '<article class="tile"><h3>' + title + '</h3><div class="status ' + cls + '">' + status + '</div><p>' + lines.join("<br>") + '</p></article>';
+    }
+    button.addEventListener("click", async () => {
+      const symbol = document.getElementById("symbol").value.trim().toUpperCase();
+      if (!symbol) { summary.textContent = "Enter a symbol first."; return; }
+      button.disabled = true; summary.textContent = "Checking live Delta data…";
+      results.innerHTML = ""; raw.textContent = "Waiting for API responses…";
+      try {
+        const report = await window.DeltaDataAudit.audit(symbol);
+        const tf = report.timeframes;
+        results.innerHTML = tile("15-minute candles", tf["15m"]) +
+          tile("1-hour candles", tf["1h"]) + tile("4-hour candles", tf["4h"]);
+        const d = report.derivatives;
+        const dClass = d.status === "CHECK" ? "check" : "bad";
+        results.innerHTML += '<article class="tile"><h3>OI / Funding alignment</h3><div class="status ' + dClass + '">' + d.status + '</div><p>Price rows: ' + d.priceRows +
+          '<br>OI rows: ' + d.oiRows + '<br>Funding rows: ' + d.fundingRows +
+          '<br>Aligned price + OI: ' + d.alignedPriceOiRows +
+          '<br>Funding units: unverified</p></article>';
+        summary.textContent = "Audit completed: " + report.symbol + " • " + report.checkedAt;
+        raw.textContent = JSON.stringify(report, null, 2);
+      } catch (error) {
+        summary.textContent = "Audit failed: " + error.message;
+        raw.textContent = error.stack || error.message;
+      } finally { button.disabled = false; }
+    });
+  </script>
+</body>
+</html>
