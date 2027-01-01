@@ -1,0 +1,55 @@
+/* DELTA AI IQ — Walk-forward 15m backtest v1
+ * Real Delta Exchange candles only. No look-ahead: signal uses closed candle i,
+ * entry is next candle open. Conservative same-candle SL/TP handling (SL first).
+ * This first stage compares baseline vs a 15m entry-quality filter only.
+ * It does NOT claim to backtest historical 1D/4H/1H or OI alignment.
+ */
+(function(){
+"use strict";
+const API="https://api.india.delta.exchange/v2";
+const INTERVAL=900, MAX_BARS=200, WARMUP=100, MAX_HOLD=16;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+function ema(v,p){if(v.length<p)return[];const o=[];let x=avg(v.slice(0,p));o[p-1]=x;const k=2/(p+1);for(let i=p;i<v.length;i++){x=(v[i]-x)*k+x;o[i]=x;}return o;}
+function rsi(v,p=14){let g=0,l=0;for(let i=1;i<=p;i++){const d=v[i]-v[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=p;l/=p;for(let i=p+1;i<v.length;i++){const d=v[i]-v[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;}return l===0?100:100-100/(1+g/l);}
+function atr(c,p=14){const tr=[];for(let i=1;i<c.length;i++){const x=c[i],q=c[i-1];tr.push(Math.max(x.high-x.low,Math.abs(x.high-q.close),Math.abs(x.low-q.close)));}return avg(tr.slice(-p));}
+function adx(c,p=14){const plus=[],minus=[],tr=[];for(let i=1;i<c.length;i++){const x=c[i],q=c[i-1],u=x.high-q.high,d=q.low-x.low;plus.push(u>d&&u>0?u:0);minus.push(d>u&&d>0?d:0);tr.push(Math.max(x.high-x.low,Math.abs(x.high-q.close),Math.abs(x.low-q.close)));}const dx=[];for(let i=p-1;i<tr.length;i++){const t=avg(tr.slice(i-p+1,i+1))*p;if(!t)continue;const a=plus.slice(i-p+1,i+1).reduce((x,y)=>x+y,0),b=minus.slice(i-p+1,i+1).reduce((x,y)=>x+y,0),x=100*a/t,y=100*b/t;dx.push(100*Math.abs(x-y)/Math.max(x+y,1e-9));}return avg(dx.slice(-p));}
+function score(c){
+ const close=c.map(x=>x.close),vol=c.map(x=>x.volume||0),n=close.length-1,e20=ema(close,20),e50=ema(close,50),e100=ema(close,100),rv=rsi(close),av=atr(c),ax=adx(c);
+ if(!e20[n]||!e50[n]||!e100[n]||!Number.isFinite(rv)||!Number.isFinite(av)||av<=0||!Number.isFinite(ax))return null;
+ // MACD histogram sign calculated from the same prefix only.
+ const f=ema(close,12),s=ema(close,26),line=[];for(let i=0;i<close.length;i++)if(f[i]!==undefined&&s[i]!==undefined)line.push(f[i]-s[i]);const sig=ema(line,9);const hist=line.length&&sig.length?line[line.length-1]-sig[sig.length-1]:0;
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));let bull=0,bear=0;
+ if(close[n]>e20[n])bull+=10;else if(close[n]<e20[n])bear+=10;
+ if(e20[n]>e50[n])bull+=10;else if(e20[n]<e50[n])bear+=10;
+ if(e50[n]>e100[n])bull+=10;else if(e50[n]<e100[n])bear+=10;
+ bull+=clamp((rv-45)/20,0,1)*15;bear+=clamp((55-rv)/20,0,1)*15;
+ if(hist>0)bull+=15;else if(hist<0)bear+=15;
+ const strength=clamp((ax-15)/25,0,1)*15;if(e20[n]>e50[n])bull+=strength;else if(e20[n]<e50[n])bear+=strength;
+ const avol=avg(vol.slice(-21,-1));if(avol>0&&vol[n]>avol){if(close[n]>close[n-1])bull+=10;else if(close[n]<close[n-1])bear+=10;}
+ const impulse=clamp(Math.abs(close[n]-close[n-1])/av,0,1)*15;if(close[n]>close[n-1])bull+=impulse;else if(close[n]<close[n-1])bear+=impulse;
+ bull=Math.round(clamp(bull,0,100));bear=Math.round(clamp(bear,0,100));
+ const side=Math.max(bull,bear)>=55&&Math.abs(bull-bear)>=12?(bull>bear?"LONG":"SHORT"):"WAIT";
+ const dist=(close[n]-e20[n])/av;
+ return {side,bull,bear,price:close[n],atr:av,rsi:rv,adx:ax,ema20:e20[n],dist, candleUp:c[n].close>c[n].open, prevHigh:c[n-1].high,prevLow:c[n-1].low};
+}
+function simulate(c,i,s,feePct){
+ const entry=c[i+1].open, risk=s.atr*1.5, long=s.side==="LONG", stop=long?entry-risk:entry+risk,target=long?entry+risk:entry-risk;
+ const end=Math.min(c.length-1,i+1+MAX_HOLD);let exit= c[end].close,reason="TIME";
+ for(let j=i+1;j<=end;j++){
+  const x=c[j],hitSL=long?x.low<=stop:x.high>=stop,hitTP=long?x.high>=target:x.low<=target;
+  if(hitSL){exit=stop;reason="SL";break;}
+  if(hitTP){exit=target;reason="T1";break;}
+ }
+ const gross=(long?(exit-entry):(entry-exit))/entry*100;
+ return {gross,net:gross-feePct,reason,bars:Math.min(MAX_HOLD,end-(i+1)+1)};
+}
+function stats(rows){if(!rows.length)return {trades:0};const wins=rows.filter(x=>x.net>0),loss=rows.filter(x=>x.net<=0),gp=rows.filter(x=>x.net>0).reduce((a,x)=>a+x.net,0),gl=Math.abs(rows.filter(x=>x.net<0).reduce((a,x)=>a+x.net,0)),sum=rows.reduce((a,x)=>a+x.net,0);let eq=0,peak=0,dd=0;for(const x of rows){eq+=x.net;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);}return {trades:rows.length,wins:wins.length,losses:loss.length,winRate:+(wins.length/rows.length*100).toFixed(1),netPct:+sum.toFixed(3),avgTradePct:+(sum/rows.length).toFixed(3),profitFactor:gl?+(gp/gl).toFixed(2):gp? "∞":"0",maxDrawdownPct:+dd.toFixed(3),sl:rows.filter(x=>x.reason==="SL").length,t1:rows.filter(x=>x.reason==="T1").length,time:rows.filter(x=>x.reason==="TIME").length};}
+async function fetchCandles(symbol){const end=Math.floor(Date.now()/1000),start=end-INTERVAL*MAX_BARS,url=new URL(API+"/history/candles");Object.entries({resolution:"15m",symbol,start,end}).forEach(([k,v])=>url.searchParams.set(k,v));const res=await fetch(url,{cache:"no-store"});if(!res.ok)throw Error("Delta API HTTP "+res.status);const j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error("Invalid Delta candle response");const boundary=Math.floor(end/INTERVAL)*INTERVAL;const sorted=j.result.map(x=>({time:+x.time,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:+x.volume||0})).filter(x=>Number.isFinite(x.time)&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.close>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high)).sort((a,b)=>a.time-b.time).filter((x,i,a)=>x.time+INTERVAL<=boundary&&(!i||x.time!==a[i-1].time));if(sorted.length< WARMUP+20)throw Error("Insufficient closed 15m candles: "+sorted.length);return sorted;}
+function run(c,feePct){const base=[],filtered=[];let skipped=0;for(let i=WARMUP-1;i<c.length-MAX_HOLD-1;i++){const prefix=c.slice(0,i+1),s=score(prefix);if(!s||s.side==="WAIT")continue;const result=simulate(c,i,s,feePct);const row={...result,side:s.side,time:c[i].time,score:Math.max(s.bull,s.bear)};base.push(row);
+ // Quality filter v1: avoid >1.25 ATR extension, extreme RSI, counter-direction candle.
+ const aligned=s.side==="LONG"?s.candleUp:!s.candleUp;
+ const acceptable=Math.abs(s.dist)<=1.25 && !(s.side==="LONG"?s.rsi>=70:s.rsi<=30) && aligned;
+ if(acceptable)filtered.push(row);else skipped++;
+ }return {baseline:stats(base),qualityFiltered:stats(filtered),signalsTested:base.length,filteredOut:skipped,method:{warmupCandles:WARMUP,maxHoldCandles:MAX_HOLD,feeRoundTripPct:feePct,entry:"next candle open",risk:"1.5 x ATR(14), target 1R",sameCandle:"Stop loss assumed first (conservative)",filter:"EMA20 distance <=1.25 ATR; exclude RSI extreme; candle direction agrees"}};}
+window.DeltaBacktest={fetchCandles,run};
+})();
