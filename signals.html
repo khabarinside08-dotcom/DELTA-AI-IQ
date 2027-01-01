@@ -79,6 +79,7 @@ No automatic trading or order execution.
 <script src="signal-engine.js?v=20270101-6"></script>
 <script src="oi-funding.js?v=20270101-6"></script>
 <script src="multi-timeframe.js?v=20270101-3"></script>
+<script src="market-structure.js?v=20270101-1"></script>
 
 <script>
 const API="https://api.india.delta.exchange/v2";
@@ -93,7 +94,7 @@ function metric(label,value){
  return `<div class="metric"><small>${label}</small><b>${value}</b></div>`;
 }
 
-function card(s,oi,mtf,finalSide){
+function card(s,oi,mtf,structure,finalSide){
  const i=s.indicators||{};
  const o=oi||{};
  const interpretation=o.interpretation||{};
@@ -142,6 +143,16 @@ function card(s,oi,mtf,finalSide){
  ${["daily","fourHour","oneHour"].map(k=>{const x=mtf?.[k];return x?.status==="READY"?x.timeframe+" data: READY ("+x.candlesUsed+" closed candles, "+(x.dataQuality?.gaps??0)+" gaps)":(x?.timeframe||k)+" data: "+(x?.error||"UNAVAILABLE");}).join("<br>")}
  </div>
  <div class="reason">${mtf?.reason||"Higher-timeframe analysis unavailable."} This is shadow analysis; it does not yet control the final signal.</div>
+
+ <div class="section">15m MARKET STRUCTURE (SHADOW TEST)</div>
+ <div class="grid">
+ ${metric("Swing Structure",structure?.trend||"UNAVAILABLE")}
+ ${metric("BOS / CHoCH",structure?.event||"UNAVAILABLE")}
+ ${metric("Liquidity Sweep",structure?.liquidity||"UNAVAILABLE")}
+ ${metric("Last Swing High",fmt(structure?.lastConfirmedSwingHigh))}
+ ${metric("Last Swing Low",fmt(structure?.lastConfirmedSwingLow))}
+ </div>
+ <div class="reason">${structure?.note||"Structure analysis unavailable."} This does not control the final signal.</div>
 
  <div class="section">OI & FUNDING</div>
  <div class="grid">
@@ -252,13 +263,20 @@ async function startScan(){
  console.warn("MTF shadow error",e);
  }
 
+ let structure=null;
+ try{
+ structure=window.DeltaMarketStructure.analyze(await window.DeltaSignalEngine.getCandles(c.symbol));
+ }catch(e){
+ console.warn("Market structure shadow error",e);
+ }
+
  // Keep the existing final signal unchanged while higher-timeframe results are shadow-tested.
  const bias=oi?.interpretation?.bias||"UNAVAILABLE";
  const finalSide=
    bias==="BULLISH CONFIRMATION" && signal.side==="LONG" ? "LONG" :
    bias==="BEARISH CONFIRMATION" && signal.side==="SHORT" ? "SHORT" :
    "WAIT";
- results.push({signal,oi,mtf,finalSide});
+ results.push({signal,oi,mtf,structure,finalSide});
 
  }catch(e){
  console.error(c.symbol,e);
@@ -278,7 +296,7 @@ async function startScan(){
  document.getElementById("waits").textContent=waits;
 
  resultsBox.innerHTML=
- results.map(x=>card(x.signal,x.oi,x.mtf,x.finalSide)).join("")+
+ results.map(x=>card(x.signal,x.oi,x.mtf,x.structure,x.finalSide)).join("")+
  resultsBox.innerHTML;
 
  status.textContent=
