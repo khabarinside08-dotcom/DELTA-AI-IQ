@@ -111,7 +111,9 @@ function card(s,oi,mtf,finalSide){
 
  <div class="grid">
  ${metric("15m Technical",s.side)}
- ${metric("Bullish/Bearish Score",s.score+"/100")}
+ ${metric("Bullish Score",fmt(s.bullishScore)+"/100")}
+ ${metric("Bearish Score",fmt(s.bearishScore)+"/100")}
+ ${metric("Signal Strength",s.score+"/100")}
  </div>
 
  <div class="section">ENTRY & STOP LOSS</div>
