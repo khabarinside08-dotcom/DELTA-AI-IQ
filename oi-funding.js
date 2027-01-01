@@ -1,62 +1,83 @@
-
 /* DELTA AI IQ
    Open Interest & Funding Intelligence
-   Real Delta Exchange Public API
-   No trading or order execution
+   Timestamp-aligned, closed-candle derivatives analysis.
+   Funding is display-only until its unit/contract semantics are verified.
+   No trading or order execution.
 */
-
 (function () {
   "use strict";
 
   const API = "https://api.india.delta.exchange/v2";
+  const INTERVAL = 3600;
+  const LOOKBACK_HOURS = 48;
 
   async function request(path, params = {}) {
     const url = new URL(API + path);
-
-    Object.entries(params).forEach(([key, value]) => {
-      url.searchParams.set(key, String(value));
-    });
-
-    const response = await fetch(url.toString());
-
-    if (!response.ok) {
-      throw new Error("API HTTP " + response.status);
-    }
-
+    Object.entries(params).forEach(([key, value]) =>
+      url.searchParams.set(key, String(value))
+    );
+    const response = await fetch(url.toString(), { cache: "no-store" });
+    if (!response.ok) throw new Error("API HTTP " + response.status);
     const json = await response.json();
-
-    if (!json.success) {
-      throw new Error("Delta API returned unsuccessful response");
+    if (!json || json.success !== true || !Array.isArray(json.result)) {
+      throw new Error("Invalid Delta API response");
     }
-
     return json.result;
   }
 
-  function number(value) {
+  function num(value) {
+    if (value === null || value === undefined || value === "") return null;
     const n = Number(value);
     return Number.isFinite(n) ? n : null;
   }
 
-  function percentChange(current, previous) {
-    if (previous === null || previous === 0 || current === null) {
-      return null;
+  function normalizeClosed(rows, nowSeconds) {
+    if (!Array.isArray(rows)) return [];
+    const boundary = Math.floor(nowSeconds / INTERVAL) * INTERVAL;
+    const byTime = new Map();
+
+    for (const row of rows) {
+      const time = num(row.time);
+      const close = num(row.close);
+      if (time === null || close === null || close <= 0) continue;
+      // Keep only fully closed hourly candles; use exact candle open timestamps.
+      if (time + INTERVAL > boundary) continue;
+      byTime.set(time, { time, close });
     }
+    return [...byTime.values()].sort((a, b) => a.time - b.time);
+  }
+
+  function pct(current, previous) {
+    if (current === null || previous === null || previous === 0) return null;
     return ((current - previous) / Math.abs(previous)) * 100;
   }
 
-  function lastClose(items) {
-    if (!Array.isArray(items) || !items.length) return null;
-    return number(items[items.length - 1].close);
+  function alignedSeries(priceRows, oiRows, fundingRows, nowSeconds) {
+    const prices = normalizeClosed(priceRows, nowSeconds);
+    const oi = normalizeClosed(oiRows, nowSeconds);
+    const funding = normalizeClosed(fundingRows, nowSeconds);
+    const oiMap = new Map(oi.map(x => [x.time, x.close]));
+    const fundingMap = new Map(funding.map(x => [x.time, x.close]));
+
+    return prices
+      .filter(x => oiMap.has(x.time))
+      .map(x => ({
+        time: x.time,
+        price: x.close,
+        openInterest: oiMap.get(x.time),
+        fundingRaw: fundingMap.has(x.time) ? fundingMap.get(x.time) : null
+      }))
+      .filter(x => x.openInterest > 0)
+      .sort((a, b) => a.time - b.time);
   }
 
-  function analyze(priceChange, oiChange, funding) {
-    const result = [];
-
+  function analyze(priceChange, oiChange) {
+    const observations = [];
     if (priceChange === null || oiChange === null) {
       return {
         bias: "INSUFFICIENT DATA",
-        explanation: "Price or OI history is unavailable",
-        observations: result
+        explanation: "Timestamp-aligned closed price/OI history is insufficient.",
+        observations
       };
     }
 
@@ -64,50 +85,24 @@
     const oiUp = oiChange > 0;
 
     if (priceUp && oiUp) {
-      result.push("Price rising with OI rising");
-      result.push("Possible fresh long positioning");
-    } else if (!priceUp && oiUp) {
-      result.push("Price falling with OI rising");
-      result.push("Possible fresh short positioning");
-    } else if (priceUp && !oiUp) {
-      result.push("Price rising while OI falling");
-      result.push("Possible short covering");
-    } else {
-      result.push("Price falling while OI falling");
-      result.push("Possible long position unwinding");
+      observations.push("Price and open interest both increased over the aligned window.");
+      observations.push("Consistent with possible fresh long positioning; not proof of trader intent.");
+      return { bias: "BULLISH CONFIRMATION", explanation: observations.join(" "), observations };
+    }
+    if (!priceUp && oiUp) {
+      observations.push("Price decreased while open interest increased over the aligned window.");
+      observations.push("Consistent with possible fresh short positioning; not proof of trader intent.");
+      return { bias: "BEARISH CONFIRMATION", explanation: observations.join(" "), observations };
+    }
+    if (priceUp && !oiUp) {
+      observations.push("Price increased while open interest decreased.");
+      observations.push("May reflect short covering rather than fresh long build-up.");
+      return { bias: "SHORT COVERING", explanation: observations.join(" "), observations };
     }
 
-    if (funding !== null) {
-      if (funding > 0) {
-        result.push("Positive funding: longs pay shorts");
-      } else if (funding < 0) {
-        result.push("Negative funding: shorts pay longs");
-      } else {
-        result.push("Funding approximately neutral");
-      }
-    }
-
-    let bias = "NEUTRAL";
-
-    if (priceUp && oiUp && funding !== null && funding < 0) {
-      bias = "BULLISH CONFIRMATION";
-    } else if (!priceUp && oiUp && funding !== null && funding > 0) {
-      bias = "BEARISH CONFIRMATION";
-    } else if (priceUp && oiUp) {
-      bias = "BULLISH BUILDUP";
-    } else if (!priceUp && oiUp) {
-      bias = "BEARISH BUILDUP";
-    } else if (priceUp && !oiUp) {
-      bias = "SHORT COVERING";
-    } else if (!priceUp && !oiUp) {
-      bias = "LONG UNWINDING";
-    }
-
-    return {
-      bias,
-      explanation: result.join(". "),
-      observations: result
-    };
+    observations.push("Price and open interest both decreased.");
+    observations.push("May reflect long unwinding; no fresh directional confirmation.");
+    return { bias: "LONG UNWINDING", explanation: observations.join(" "), observations };
   }
 
   async function getAnalysis(symbol) {
@@ -115,119 +110,64 @@
       throw new Error("Valid contract symbol required");
     }
 
-    const end = Math.floor(Date.now() / 1000);
-    const start = end - 24 * 60 * 60;
+    const now = Math.floor(Date.now() / 1000);
+    const end = now;
+    const start = end - LOOKBACK_HOURS * INTERVAL;
 
-    const [tickerResult, oiResult, fundingResult, priceResult] =
-      await Promise.allSettled([
-        request("/tickers/" + encodeURIComponent(symbol)),
-        request("/history/candles", {
-          resolution: "1h",
-          symbol: "OI:" + symbol,
-          start,
-          end
-        }),
-        request("/history/candles", {
-          resolution: "1h",
-          symbol: "FUNDING:" + symbol,
-          start,
-          end
-        }),
-        request("/history/candles", {
-          resolution: "1h",
-          symbol,
-          start,
-          end
-        })
-      ]);
+    const [priceResult, oiResult, fundingResult] = await Promise.allSettled([
+      request("/history/candles", { resolution: "1h", symbol, start, end }),
+      request("/history/candles", { resolution: "1h", symbol: "OI:" + symbol, start, end }),
+      request("/history/candles", { resolution: "1h", symbol: "FUNDING:" + symbol, start, end })
+    ]);
 
-    const ticker =
-      tickerResult.status === "fulfilled"
-        ? tickerResult.value
-        : null;
+    const priceRows = priceResult.status === "fulfilled" ? priceResult.value : [];
+    const oiRows = oiResult.status === "fulfilled" ? oiResult.value : [];
+    const fundingRows = fundingResult.status === "fulfilled" ? fundingResult.value : [];
+    const aligned = alignedSeries(priceRows, oiRows, fundingRows, now);
 
-    const oiCandles =
-      oiResult.status === "fulfilled"
-        ? oiResult.value
-        : [];
+    // Compare the latest closed aligned observation with the observation 4 hours earlier.
+    // Require exact hourly continuity to avoid comparing across missing intervals.
+    const latest = aligned.length ? aligned[aligned.length - 1] : null;
+    const comparison = latest
+      ? aligned.find(x => x.time === latest.time - 4 * INTERVAL)
+      : null;
 
-    const fundingCandles =
-      fundingResult.status === "fulfilled"
-        ? fundingResult.value
-        : [];
+    const priceChange = latest && comparison
+      ? pct(latest.price, comparison.price) : null;
+    const oiChange = latest && comparison
+      ? pct(latest.openInterest, comparison.openInterest) : null;
 
-    const priceCandles =
-      priceResult.status === "fulfilled"
-        ? priceResult.value
-        : [];
-
-    const oiValues = Array.isArray(oiCandles)
-      ? oiCandles.map(x => number(x.close)).filter(x => x !== null)
-      : [];
-
-    const priceValues = Array.isArray(priceCandles)
-      ? priceCandles.map(x => number(x.close)).filter(x => x !== null)
-      : [];
-
-    const fundingValues = Array.isArray(fundingCandles)
-      ? fundingCandles.map(x => number(x.close)).filter(x => x !== null)
-      : [];
-
-    const currentOI =
-      number(ticker?.open_interest) ??
-      number(ticker?.oi) ??
-      (oiValues.length ? oiValues[oiValues.length - 1] : null);
-
-    const previousOI =
-      oiValues.length >= 2
-        ? oiValues[oiValues.length - 2]
-        : null;
-
-    const oiChange = percentChange(currentOI, previousOI);
-
-    const priceChange =
-      priceValues.length >= 2
-        ? percentChange(
-            priceValues[priceValues.length - 1],
-            priceValues[priceValues.length - 2]
-          )
-        : null;
-
-    const fundingRate =
-      number(ticker?.funding_rate) ??
-      (fundingValues.length
-        ? fundingValues[fundingValues.length - 1]
-        : null);
-
-    const interpretation = analyze(
-      priceChange,
-      oiChange,
-      fundingRate
-    );
+    const interpretation = analyze(priceChange, oiChange);
 
     return {
       symbol,
-      timeframe: "1H",
-      currentOI,
-      previousOI,
+      timeframe: "1H aligned closed candles; 4-hour change",
+      currentOI: latest ? latest.openInterest : null,
+      previousOI: comparison ? comparison.openInterest : null,
       oiChangePercent: oiChange,
       priceChangePercent: priceChange,
-      fundingRate,
-      fundingPercent:
-        fundingRate === null ? null : fundingRate * 100,
+      // Intentionally null: funding units and ticker-vs-history semantics are not verified.
+      fundingRate: null,
+      fundingPercent: null,
+      fundingRawLatest: latest ? latest.fundingRaw : null,
       interpretation,
+      alignment: {
+        alignedRows: aligned.length,
+        latestAlignedTime: latest ? latest.time : null,
+        comparisonTime: comparison ? comparison.time : null,
+        exactFourHourWindow: !!(latest && comparison),
+        fundingAligned: !!(latest && latest.fundingRaw !== null),
+        fundingUnitStatus: "UNVERIFIED — raw value only; excluded from signal decisions"
+      },
       dataStatus: {
-        ticker: tickerResult.status === "fulfilled",
+        priceHistory: priceResult.status === "fulfilled",
         oiHistory: oiResult.status === "fulfilled",
         fundingHistory: fundingResult.status === "fulfilled",
-        priceHistory: priceResult.status === "fulfilled"
+        alignedClosedHistory: !!(latest && comparison)
       },
       updatedAt: Date.now()
     };
   }
 
-  window.DeltaOIFunding = {
-    getAnalysis
-  };
-
+  window.DeltaOIFunding = { getAnalysis };
 })();
