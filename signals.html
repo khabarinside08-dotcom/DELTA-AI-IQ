@@ -118,10 +118,10 @@ function card(s,oi,mtf,finalSide){
  ${metric("Signal Strength",s.score+"/100")}
  </div>
 
- <div class="section">ENTRY & STOP LOSS</div>
+ <div class="section">15m TECHNICAL LEVELS (REFERENCE ONLY)</div>
  <div class="grid">
  ${metric("Entry",fmt(s.entry))}
- ${metric("Stop Loss",finalSide==="LONG"?fmt(s.entry-i.atr14*1.5):finalSide==="SHORT"?fmt(s.entry+i.atr14*1.5):"Unavailable")}
+ ${metric("15m Stop Loss",s.side==="LONG"?fmt(s.entry-i.atr14*1.5):s.side==="SHORT"?fmt(s.entry+i.atr14*1.5):"Unavailable")}
  ${metric("ATR 14",fmt(i.atr14))}
  ${metric("RSI 14",fmt(i.rsi14))}
  ${metric("ADX 14",fmt(i.adx14))}
@@ -129,7 +129,7 @@ function card(s,oi,mtf,finalSide){
  </div>
 
  <div class="section">TARGETS</div>
- ${metric("T1 / T2 / T3",finalSide==="LONG"?[1,2,3].map(n=>fmt(s.entry+i.atr14*1.5*n)).join(" / "):finalSide==="SHORT"?[1,2,3].map(n=>fmt(s.entry-i.atr14*1.5*n)).join(" / "):"Unavailable")}
+ ${metric("15m Technical T1 / T2 / T3",s.side==="LONG"?[1,2,3].map(n=>fmt(s.entry+i.atr14*1.5*n)).join(" / "):s.side==="SHORT"?[1,2,3].map(n=>fmt(s.entry-i.atr14*1.5*n)).join(" / "):"Unavailable")}
 
  <div class="section">HIGHER-TIMEFRAME TREND (SHADOW TEST)</div>
  <div class="grid">
@@ -154,7 +154,7 @@ function card(s,oi,mtf,finalSide){
 
  <div class="reason">${interpretation.explanation||"OI data unavailable"}</div>
  <div class="reason"><b>15m:</b> ${(s.reasons||[]).join(", ")}</div>
- <div class="reason"><b>Final decision:</b> ${finalSide==="WAIT"?"Technical direction did not match the timestamp-aligned price + OI confirmation, or the data was insufficient. No directional signal issued.":"15m technical direction agrees with the timestamp-aligned price + OI confirmation."}</div>
+ <div class="reason"><b>Final decision:</b> ${finalSide==="WAIT"?"No approved trade: the 15m technical direction did not receive matching price + OI confirmation. The 15m levels above are reference calculations only; do not treat WAIT as an entry signal.":"15m technical direction agrees with the timestamp-aligned price + OI confirmation."}</div>
  </div>`;
 }
 
