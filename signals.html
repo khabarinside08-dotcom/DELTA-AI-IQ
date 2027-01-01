@@ -75,7 +75,7 @@ No automatic trading or order execution.
 </p>
 </main>
 
-<script src="signal-engine.js?v=20270101-2"></script>
+<script src="signal-engine.js?v=20270101-3"></script>
 <script src="oi-funding.js"></script>
 
 <script>
@@ -163,16 +163,34 @@ async function startScan(){
  resultsBox.innerHTML="";
 
  try{
- const [p,t]=await Promise.all([
- getJSON(API+"/products?contract_types=perpetual_futures&states=live&page_size=200"),
- getJSON(API+"/tickers?contract_types=perpetual_futures")
- ]);
+ const p=await getJSON(API+"/products?contract_types=perpetual_futures&states=live&page_size=200");
+ if(!p.success)throw Error("Delta products API response error");
 
- if(!p.success||!t.success)throw Error("Delta API response error");
+ const products=(p.result||[]).filter(x=>x.symbol);
+ if(!products.length)throw Error("No live perpetual products returned");
 
- const allowed=new Set((p.result||[]).map(x=>x.symbol));
+ // Delta's ticker API limits symbol filters to 10 symbols per request.
+ // Fetch every live product in batches, then rank the combined ticker data.
+ const symbols=products.map(x=>x.symbol);
+ const batches=[];
+ for(let i=0;i<symbols.length;i+=10) batches.push(symbols.slice(i,i+10));
 
- const contracts=(t.result||[])
+ status.textContent="Loading ticker batches: "+batches.length+" requests...";
+ const tickerPages=await Promise.all(batches.map(async(batch,index)=>{
+   try{
+     const url=API+"/tickers?symbols="+encodeURIComponent(batch.join(","));
+     const data=await getJSON(url);
+     if(!data.success)throw Error("Ticker batch API response error");
+     return data.result||[];
+   }catch(err){
+     console.error("Ticker batch "+(index+1)+" failed",err);
+     return [];
+   }
+ }));
+ const tickers=tickerPages.flat();
+ const allowed=new Set(symbols);
+
+ const contracts=tickers
  .filter(x=>allowed.has(x.symbol))
  .map(x=>({
  symbol:x.symbol,
