@@ -31,31 +31,38 @@ function score(c){
  const side=Math.max(bull,bear)>=55&&Math.abs(bull-bear)>=12?(bull>bear?"LONG":"SHORT"):"WAIT";
  return {side,bull,bear,price:close[n],atr:av,rsi:rv,adx:ax,ema20:e20[n],dist:(close[n]-e20[n])/av,candleUp:c[n].close>c[n].open};
 }
-function simulate(c,i,s,feePct){
+function simulate(c,i,s,feePct,product,equity){
  const entry=c[i+1].open,risk=s.atr*1.5,long=s.side==="LONG",stop=long?entry-risk:entry+risk,target=long?entry+risk:entry-risk;
- const end=Math.min(c.length-1,i+MAX_HOLD),stopPct=risk/entry*100;let exit=c[end].close,reason="TIME",exitIndex=end;
+ const contractValue=Number(product.contractValue),unit=product.contractUnitCurrency,quote=product.quotingAsset,settle=product.settlingAsset;
+ if(!(contractValue>0)||unit!=="BTC"||quote!=="USD"||settle!=="USD"||product.notionalType!=="vanilla"||product.isQuanto)throw Error("This sizing model currently supports only linear BTC-settled-unit / USD-quoted and USD-settled vanilla contracts.");
+ const riskBudget=equity*RISK_PER_TRADE_PCT/100,perContractStop=contractValue*risk;
+ let qty=Math.floor(riskBudget/perContractStop);
+ const maxQty=Number(product.positionSizeLimit),maxNotional=Number(product.positionNotionalLimit);
+ if(Number.isFinite(maxQty)&&maxQty>0)qty=Math.min(qty,Math.floor(maxQty));
+ if(Number.isFinite(maxNotional)&&maxNotional>0)qty=Math.min(qty,Math.floor(maxNotional/(contractValue*entry)));
+ if(qty<1)return null;
+ const end=Math.min(c.length-1,i+MAX_HOLD);let exit=c[end].close,reason="TIME",exitIndex=end;
  for(let j=i+1;j<=end;j++){
   const x=c[j];
-  // A gap through the stop is filled at the worse opening price.
   if(long?x.open<=stop:x.open>=stop){exit=x.open;reason="SL_GAP";exitIndex=j;break;}
-  // A favorable gap through target is filled at the opening price.
   if(long?x.open>=target:x.open<=target){exit=x.open;reason="T1_GAP";exitIndex=j;break;}
   const hitSL=long?x.low<=stop:x.high>=stop,hitTP=long?x.high>=target:x.low<=target;
   if(hitSL){exit=stop;reason="SL";exitIndex=j;break;}
   if(hitTP){exit=target;reason="T1";exitIndex=j;break;}
  }
- const grossPricePct=(long?(exit-entry):(entry-exit))/entry*100;
- const netPricePct=grossPricePct-feePct;
- // Position is sized so the initial stop risks 1% of current account equity.
- const equityReturnPct=(netPricePct/stopPct)*RISK_PER_TRADE_PCT;
- return {grossPricePct,netPricePct,equityReturnPct,reason,bars:exitIndex-(i+1)+1,stopPct};
+ const priceMove=long?exit-entry:entry-exit;
+ const grossPnl=qty*contractValue*priceMove;
+ const notional=qty*contractValue*entry;
+ const fees=notional*feePct/100;
+ const netPnl=grossPnl-fees;
+ return {qty,entry,exit,grossPnl,fees,netPnl,equityReturnPct:netPnl/equity*100,reason,bars:exitIndex-(i+1)+1,initialRiskUsd:qty*perContractStop,actualRiskPct:qty*perContractStop/equity*100,notionalUsd:notional};
 }
-function stats(rows){
+function stats(rows,startCapital){
  if(!rows.length)return {trades:0};
- const wins=rows.filter(x=>x.equityReturnPct>0),grossProfit=rows.filter(x=>x.equityReturnPct>0).reduce((a,x)=>a+x.equityReturnPct,0),grossLoss=Math.abs(rows.filter(x=>x.equityReturnPct<0).reduce((a,x)=>a+x.equityReturnPct,0));
- let equity=1,peak=1,dd=0,sumTrade=0;for(const x of rows){sumTrade+=x.equityReturnPct;equity*=Math.max(0.000001,1+x.equityReturnPct/100);peak=Math.max(peak,equity);dd=Math.max(dd,(peak-equity)/peak*100);}
+ const wins=rows.filter(x=>x.netPnl>0),grossProfit=rows.filter(x=>x.netPnl>0).reduce((a,x)=>a+x.netPnl,0),grossLoss=Math.abs(rows.filter(x=>x.netPnl<0).reduce((a,x)=>a+x.netPnl,0));
+ let equity=startCapital,peak=startCapital,dd=0,sumTrade=0;for(const x of rows){sumTrade+=x.equityReturnPct;equity+=x.netPnl;peak=Math.max(peak,equity);dd=Math.max(dd,(peak-equity)/peak*100);}
  const reasons=rows.map(x=>x.reason);
- return {trades:rows.length,wins:wins.length,losses:rows.length-wins.length,winRate:+(wins.length/rows.length*100).toFixed(1),netReturnPct:+((equity-1)*100).toFixed(3),sumTradeReturnsPct:+sumTrade.toFixed(3),avgReturnPerTradePct:+(sumTrade/rows.length).toFixed(3),profitFactor:grossLoss?+(grossProfit/grossLoss).toFixed(2):grossProfit?"∞":"0",maxDrawdownPct:+dd.toFixed(3),sl:reasons.filter(x=>x.startsWith("SL")).length,t1:reasons.filter(x=>x.startsWith("T1")).length,time:reasons.filter(x=>x==="TIME").length};
+ return {trades:rows.length,wins:wins.length,losses:rows.length-wins.length,winRate:+(wins.length/rows.length*100).toFixed(1),netReturnPct:+((equity/startCapital-1)*100).toFixed(3),sumTradeReturnsPct:+sumTrade.toFixed(3),avgReturnPerTradePct:+(sumTrade/rows.length).toFixed(3),profitFactor:grossLoss?+(grossProfit/grossLoss).toFixed(2):grossProfit?"∞":"0",maxDrawdownPct:+dd.toFixed(3),finalEquityUsd:+equity.toFixed(2),sl:reasons.filter(x=>x.startsWith("SL")).length,t1:reasons.filter(x=>x.startsWith("T1")).length,time:reasons.filter(x=>x==="TIME").length,totalFeesUsd:+rows.reduce((a,x)=>a+x.fees,0).toFixed(2),avgContracts:+avg(rows.map(x=>x.qty)).toFixed(2),maxContracts:Math.max(...rows.map(x=>x.qty)),maxActualRiskPct:+Math.max(...rows.map(x=>x.actualRiskPct)).toFixed(3)};
 }
 async function fetchProduct(symbol){
  const res=await fetch(API+"/products/"+encodeURIComponent(symbol),{cache:"no-store"});
@@ -73,10 +80,10 @@ async function fetchCandles(symbol){
  const sorted=j.result.map(x=>({time:+x.time,open:+x.open,high:+x.high,low:+x.low,close:+x.close,volume:+x.volume||0})).filter(x=>Number.isFinite(x.time)&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.close>0&&x.high>=Math.max(x.open,x.close,x.low)&&x.low<=Math.min(x.open,x.close,x.high)).sort((a,b)=>a.time-b.time).filter((x,i,a)=>x.time+INTERVAL<=boundary&&(!i||x.time!==a[i-1].time));
  if(sorted.length<WARMUP+20)throw Error("Insufficient closed 15m candles: "+sorted.length);return sorted;
 }
-function run(c,feePct){
- function sequential(quality){const trades=[];let skipped=0,nextAllowed=WARMUP-1;for(let i=WARMUP-1;i<c.length-MAX_HOLD-1;i++){if(i<nextAllowed)continue;const s=score(c.slice(0,i+1));if(!s||s.side==="WAIT")continue;const aligned=s.side==="LONG"?s.candleUp:!s.candleUp,acceptable=Math.abs(s.dist)<=1.25&&!(s.side==="LONG"?s.rsi>=70:s.rsi<=30)&&aligned;if(quality&&!acceptable){skipped++;continue;}const result=simulate(c,i,s,feePct);trades.push({...result,side:s.side,time:c[i].time});nextAllowed=i+1+result.bars;}return {trades,skipped};}
+function run(c,feePct,product,startCapital=10000){
+ function sequential(quality){const trades=[];let skipped=0,unfillable=0,nextAllowed=WARMUP-1,equity=startCapital;for(let i=WARMUP-1;i<c.length-MAX_HOLD-1;i++){if(i<nextAllowed)continue;const s=score(c.slice(0,i+1));if(!s||s.side==="WAIT")continue;const aligned=s.side==="LONG"?s.candleUp:!s.candleUp,acceptable=Math.abs(s.dist)<=1.25&&!(s.side==="LONG"?s.rsi>=70:s.rsi<=30)&&aligned;if(quality&&!acceptable){skipped++;continue;}const result=simulate(c,i,s,feePct,product,equity);if(!result){unfillable++;continue;}trades.push({...result,equityBefore:equity,side:s.side,time:c[i].time});equity=Math.max(0.000001,equity+result.netPnl);nextAllowed=i+1+result.bars;}return {trades,skipped,unfillable};}
  const b=sequential(false),q=sequential(true);
- return {baseline:stats(b.trades),qualityFiltered:stats(q.trades),signalsTested:b.trades.length,filteredOut:q.skipped,method:{warmupCandles:WARMUP,maxHoldCandles:MAX_HOLD,roundTripCostPct:feePct,entry:"next candle open",stopDistance:"1.5 x ATR(14)",target:"1R (same distance as initial stop)",riskPerTrade:"1% of current equity, position sized to initial stop",costTreatment:"Round-trip cost charged on notional exposure",gapHandling:"Stop gaps fill at opening price; favorable target gaps fill at opening price",sameCandle:"If both stop and target are touched, stop first",positionRule:"One position at a time; next signal only after prior exit",equity:"Compounded account equity; drawdown from equity peak",filter:"EMA20 distance <=1.25 ATR; exclude RSI extreme; candle direction agrees"}};
+ return {baseline:stats(b.trades,startCapital),qualityFiltered:stats(q.trades,startCapital),signalsTested:b.trades.length,filteredOut:q.skipped,unfillableDueToLotRounding:{baseline:b.unfillable,qualityFiltered:q.unfillable},startCapitalUsd:startCapital,method:{warmupCandles:WARMUP,maxHoldCandles:MAX_HOLD,roundTripCostPct:feePct,entry:"next candle open",stopDistance:"1.5 x ATR(14)",target:"1R (same distance as initial stop)",riskPerTrade:"1% of current equity, position sized to initial stop",costTreatment:"Round-trip cost charged on notional exposure",gapHandling:"Stop gaps fill at opening price; favorable target gaps fill at opening price",sameCandle:"If both stop and target are touched, stop first",positionRule:"One position at a time; next signal only after prior exit",equity:"Compounded account equity; drawdown from equity peak",filter:"EMA20 distance <=1.25 ATR; exclude RSI extreme; candle direction agrees"}};
 }
 window.DeltaBacktest={fetchProduct,fetchCandles,run};
 })();
