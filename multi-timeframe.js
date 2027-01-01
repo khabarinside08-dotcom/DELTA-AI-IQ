@@ -13,14 +13,24 @@ async function load(symbol,tf){
  const r=await fetch(u.toString(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);
  const j=await r.json();if(!j||j.success!==true||!Array.isArray(j.result))throw Error("Invalid candle response");
  const boundary=Math.floor(now/sec)*sec,map=new Map();
+ let invalid=0,duplicates=0;
  for(const x of j.result){
   const c={time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close),volume:Number(x.volume)};
-  if(!Object.values(c).every(Number.isFinite)||c.close<=0||c.high<Math.max(c.open,c.close,c.low)||c.low>Math.min(c.open,c.close,c.high)||c.time+sec>boundary)continue;
+  if(!Object.values(c).every(Number.isFinite)||c.close<=0||c.high<Math.max(c.open,c.close,c.low)||c.low>Math.min(c.open,c.close,c.high)){invalid++;continue;}
+  if(c.time+sec>boundary)continue;
+  if(map.has(c.time))duplicates++;
   map.set(c.time,c);
  }
  const a=[...map.values()].sort((x,y)=>x.time-y.time);
- if(a.length<100)throw Error("Insufficient closed candles: "+a.length);
- const age=now-(a[a.length-1].time+sec);if(age<0||age>sec*2)throw Error("Stale closed candles");
+ if(a.length<100)throw Error("Insufficient closed history: "+a.length+" of 100 required (received "+j.result.length+")");
+ const age=now-(a[a.length-1].time+sec);
+ if(age<0||age>sec*2)throw Error("Stale candles: latest closed candle age "+age+" seconds");
+ let gaps=0;
+ for(let i=1;i<a.length;i++)if(a[i].time-a[i-1].time>sec)gaps++;
+ if(invalid>0)throw Error("Invalid OHLC rows: "+invalid);
+ if(duplicates>0)throw Error("Duplicate candle timestamps: "+duplicates);
+ if(gaps>0)throw Error("Candle history has "+gaps+" timestamp gaps");
+ a.quality={received:j.result.length,closed:a.length,invalid,duplicates,gaps,latestClosedAgeSeconds:age};
  return a;
 }
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
@@ -62,7 +72,7 @@ function calc(c,tf){
  if(dm.plusDI>dm.minusDI)bull+=15;else if(dm.minusDI>dm.plusDI)bear+=15;
  if(st==="BULLISH")bull+=20;else if(st==="BEARISH")bear+=20;
  const gap=Math.abs(bull-bear),trend=bull>=55&&gap>=20?"BULLISH":bear>=55&&gap>=20?"BEARISH":"NEUTRAL";
- return {timeframe:tf,trend,bullishScore:bull,bearishScore:bear,price,ema20:e20,ema50:e50,ema100:e100,rsi14:rv,adx14:dm.adx,plusDI:dm.plusDI,minusDI:dm.minusDI,structure:st,candleTime:c.at(-1).time,candlesUsed:c.length,status:"READY"};
+ return {timeframe:tf,trend,bullishScore:bull,bearishScore:bear,price,ema20:e20,ema50:e50,ema100:e100,rsi14:rv,adx14:dm.adx,plusDI:dm.plusDI,minusDI:dm.minusDI,structure:st,candleTime:c.at(-1).time,candlesUsed:c.length,dataQuality:c.quality||null,status:"READY"};
 }
 async function one(symbol,tf){try{return calc(await load(symbol,tf),tf);}catch(e){return {timeframe:tf,trend:"UNAVAILABLE",status:"UNAVAILABLE",error:e.message};}}
 async function analyze(symbol){
