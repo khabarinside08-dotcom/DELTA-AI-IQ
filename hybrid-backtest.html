@@ -5,7 +5,7 @@
 <title>DELTA AI IQ — Hybrid Backtest Lab</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,Arial;background:#080d18;color:#e8edf7}
-*{box-sizing:border-box}body{margin:0;padding:16px;max-width:1120px;margin-inline:auto}
+html{min-height:100%;overflow-y:auto;overscroll-behavior-y:contain}*{box-sizing:border-box}body{margin:0;padding:16px;max-width:1120px;margin-inline:auto;min-height:100vh;overflow-y:visible;touch-action:pan-y}
 h1{font-size:23px;margin:8px 0}.muted{color:#91a6c1;font-size:13px;line-height:1.55}
 .panel,.tile{background:#111c2e;border:1px solid #26364d;border-radius:12px;padding:14px;margin:12px 0}
 .row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}label{display:block;font-size:12px;color:#91a6c1;margin-bottom:6px}
@@ -56,7 +56,7 @@ btn.addEventListener("click",async()=>{
   const product=await DeltaHybridBacktest.fetchProduct("BTCUSD");
   el("contract").innerHTML=table(["Contract field","Live API value"],[['Contract',product.description],['Contract value',product.contractValue+' '+product.contractUnitCurrency],['Quote / settlement',product.quotingAsset+' / '+product.settlingAsset],['Taker fee per side',(product.takerCommissionRate*100).toFixed(4)+'%']]);
   const data=await DeltaHybridBacktest.load("BTCUSD");status.textContent="Data loaded. Calculating hybrid signals and validation checks…";
-  const report=DeltaHybridBacktest.run(data,product,{feePct:fee,slippageBps:slip,startCapital:capital});report.product=product;
+  const report=await DeltaHybridBacktest.run(data,product,{feePct:fee,slippageBps:slip,startCapital:capital},p=>{status.textContent="Calculating "+p.stage+" — "+p.percent+"%";});report.product=product;
   el("results").innerHTML=card("Full sample",report.full)+card("In-sample — first 70%",report.inSample)+card("Out-of-sample — last 30%",report.outOfSample);
   const d=report.diagnostics;
   el("diagnostics").innerHTML=table(["Signal diagnostic","Full","In-sample","Out-of-sample"],['barsEvaluated','bullishHTF','bearishHTF','oiBullish','oiBearish','long15mTrigger','short15mTrigger','longCandidates','shortCandidates','wait'].map(k=>[k,d.full[k],d.inSample[k],d.outOfSample[k]]));
