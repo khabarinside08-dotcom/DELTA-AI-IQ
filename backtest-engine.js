@@ -52,17 +52,19 @@ function simulate(c,i,s,feePct,product,equity){
  }
  const priceMove=long?exit-entry:entry-exit;
  const grossPnl=qty*contractValue*priceMove;
- const notional=qty*contractValue*entry;
- const fees=notional*feePct/100;
+ const entryNotional=qty*contractValue*entry;
+ const exitNotional=qty*contractValue*exit;
+ // feePct is round-trip percentage: half charged on entry notional, half on exit notional.
+ const fees=(entryNotional+exitNotional)*(feePct/200);
  const netPnl=grossPnl-fees;
  return {qty,entry,exit,grossPnl,fees,netPnl,equityReturnPct:netPnl/equity*100,reason,bars:exitIndex-(i+1)+1,initialRiskUsd:qty*perContractStop,actualRiskPct:qty*perContractStop/equity*100,notionalUsd:notional};
 }
 function stats(rows,startCapital){
  if(!rows.length)return {trades:0};
- const wins=rows.filter(x=>x.netPnl>0),grossProfit=rows.filter(x=>x.netPnl>0).reduce((a,x)=>a+x.netPnl,0),grossLoss=Math.abs(rows.filter(x=>x.netPnl<0).reduce((a,x)=>a+x.netPnl,0));
+ const wins=rows.filter(x=>x.netPnl>0),grossProfit=rows.filter(x=>x.netPnl>0).reduce((a,x)=>a+x.netPnl,0),grossLoss=Math.abs(rows.filter(x=>x.netPnl<0).reduce((a,x)=>a+x.netPnl,0)),grossPnlUsd=rows.reduce((a,x)=>a+x.grossPnl,0),netPnlUsd=rows.reduce((a,x)=>a+x.netPnl,0),feesUsd=rows.reduce((a,x)=>a+x.fees,0),grossWinners=rows.filter(x=>x.grossPnl>0).reduce((a,x)=>a+x.grossPnl,0),grossLosers=Math.abs(rows.filter(x=>x.grossPnl<0).reduce((a,x)=>a+x.grossPnl,0));
  let equity=startCapital,peak=startCapital,dd=0,sumTrade=0;for(const x of rows){sumTrade+=x.equityReturnPct;equity+=x.netPnl;peak=Math.max(peak,equity);dd=Math.max(dd,(peak-equity)/peak*100);}
  const reasons=rows.map(x=>x.reason);
- return {trades:rows.length,wins:wins.length,losses:rows.length-wins.length,winRate:+(wins.length/rows.length*100).toFixed(1),netReturnPct:+((equity/startCapital-1)*100).toFixed(3),sumTradeReturnsPct:+sumTrade.toFixed(3),avgReturnPerTradePct:+(sumTrade/rows.length).toFixed(3),profitFactor:grossLoss?+(grossProfit/grossLoss).toFixed(2):grossProfit?"∞":"0",maxDrawdownPct:+dd.toFixed(3),finalEquityUsd:+equity.toFixed(2),sl:reasons.filter(x=>x.startsWith("SL")).length,t1:reasons.filter(x=>x.startsWith("T1")).length,time:reasons.filter(x=>x==="TIME").length,totalFeesUsd:+rows.reduce((a,x)=>a+x.fees,0).toFixed(2),avgContracts:+avg(rows.map(x=>x.qty)).toFixed(2),maxContracts:Math.max(...rows.map(x=>x.qty)),maxActualRiskPct:+Math.max(...rows.map(x=>x.actualRiskPct)).toFixed(3)};
+ return {trades:rows.length,wins:wins.length,losses:rows.length-wins.length,winRate:+(wins.length/rows.length*100).toFixed(1),netReturnPct:+((equity/startCapital-1)*100).toFixed(3),sumTradeReturnsPct:+sumTrade.toFixed(3),avgReturnPerTradePct:+(sumTrade/rows.length).toFixed(3),profitFactor:grossLoss?+(grossProfit/grossLoss).toFixed(2):grossProfit?"∞":"0",grossProfitFactor:grossLosers?+(grossWinners/grossLosers).toFixed(2):grossWinners?"∞":"0",grossPnlUsd:+grossPnlUsd.toFixed(2),netPnlUsd:+netPnlUsd.toFixed(2),totalFeesUsd:+feesUsd.toFixed(2),feesAsStartCapitalPct:+(feesUsd/startCapital*100).toFixed(2),maxDrawdownPct:+dd.toFixed(3),finalEquityUsd:+equity.toFixed(2),sl:reasons.filter(x=>x.startsWith("SL")).length,t1:reasons.filter(x=>x.startsWith("T1")).length,time:reasons.filter(x=>x==="TIME").length,avgContracts:+avg(rows.map(x=>x.qty)).toFixed(2),maxContracts:Math.max(...rows.map(x=>x.qty)),maxActualRiskPct:+Math.max(...rows.map(x=>x.actualRiskPct)).toFixed(3)};
 }
 async function fetchProduct(symbol){
  const res=await fetch(API+"/products/"+encodeURIComponent(symbol),{cache:"no-store"});
