@@ -93,22 +93,22 @@ function buildSignal(data,i){
  else if(bearishHTF&&oi.bias==="BEARISH"&&shortTrigger){side="SHORT";reason="1D/4H/1H bearish, aligned 4h price/OI expansion and confirmed 15m bearish BOS.";}
  return {side,reason,atr:av,rsi:rv,ema20:e20,ema50:e50,sw,oi,daily,four,hour,bullishHTF,bearishHTF,longTrigger,shortTrigger,time:cur.time};
 }
-function makeTrade(c,i,s,product,equity,feePct,slipBps){
+function makeTrade(c,i,s,product,equity,feePct,slipBps,rangeEnd){
  const entryRaw=c[i+1].open,long=s.side==="LONG",atr=s.atr;
  const buffer=atr*0.15;
  let stop=long?s.sw.low?.price-buffer:s.sw.high?.price+buffer;
  if(!Number.isFinite(stop))return null;
- const rawRisk=long?entryRaw-stop:stop-entryRaw;
+ const slip=slipBps/10000,entry=long?entryRaw*(1+slip):entryRaw*(1-slip);
+ const rawRisk=long?entry-stop:stop-entry;
  if(!(rawRisk>0)||rawRisk>atr*3)return null;
  const riskBudget=equity*RISK_PCT/100,unitRisk=product.contractValue*rawRisk;
  let qty=Math.floor(riskBudget/unitRisk);
  if(product.positionSizeLimit>0)qty=Math.min(qty,Math.floor(product.positionSizeLimit));
  if(product.positionNotionalLimit>0)qty=Math.min(qty,Math.floor(product.positionNotionalLimit/(product.contractValue*entryRaw)));
  if(qty<1)return null;
- const slip=slipBps/10000,entry=long?entryRaw*(1+slip):entryRaw*(1-slip);
  const risk=long?entry-stop:stop-entry;if(!(risk>0))return null;
  const target=long?entry+risk*1.5:entry-risk*1.5;
- const end=Math.min(c.length-1,i+MAX_HOLD);let exit=c[end].close,reason="TIME",exitIndex=end;
+ const end=Math.min(c.length-1,rangeEnd-1,i+MAX_HOLD);let exit=c[end].close,reason="TIME",exitIndex=end;
  for(let j=i+1;j<=end;j++){const x=c[j];
   if(long?x.open<=stop:x.open>=stop){exit=x.open;reason="SL_GAP";exitIndex=j;break;}
   if(long?x.open>=target:x.open<=target){exit=x.open;reason="TP_GAP";exitIndex=j;break;}
@@ -140,7 +140,7 @@ function run(data,product,opts){
    if(s.longTrigger)diag.long15mTrigger++;if(s.shortTrigger)diag.short15mTrigger++;
    if(s.side==="LONG")diag.longCandidates++;else if(s.side==="SHORT")diag.shortCandidates++;else diag.wait++;
    if(i<next)continue;if(s.side==="WAIT")continue;
-   const t=makeTrade(c,i,s,product,equity,feeRate,slippage);if(!t){rejected++;continue;}
+   const t=makeTrade(c,i,s,product,equity,feeRate,slippage,to);if(!t){rejected++;continue;}
    rows.push({...t,equityBefore:equity});equity=Math.max(1,equity+t.netPnl);next=i+t.bars;
   }
   return {rows,rejected,diagnostics:diag};
