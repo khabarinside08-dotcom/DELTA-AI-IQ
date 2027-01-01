@@ -138,7 +138,8 @@ td b{font-size:11px}
  <a href="#more"><span class="nav-icon">⋯</span>More</a>
 </nav>
 
-<script src="signal-engine.js?v=20270101-5"></script>
+<script src="signal-engine.js?v=20270101-6"></script>
+<script src="oi-funding.js?v=20270101-1"></script>
 <script>
 const API="https://api.india.delta.exchange/v2";
 let marketData=[],marketMode="volume",scanBusy=false;
@@ -199,7 +200,13 @@ async function scanSignals(){
  for(const item of top){
   try{
    const s=await window.DeltaSignalEngine.getSignal(item.symbol);
-   if(s.side==="LONG")longs++;else if(s.side==="SHORT")shorts++;else waits++;
+   const oi=await window.DeltaOIFunding.getAnalysis(item.symbol);
+   const bias=oi?.interpretation?.bias||"UNAVAILABLE";
+   const finalSide=
+    bias==="BULLISH CONFIRMATION" && s.side==="LONG" ? "LONG" :
+    bias==="BEARISH CONFIRMATION" && s.side==="SHORT" ? "SHORT" :
+    "WAIT";
+   if(finalSide==="LONG")longs++;else if(finalSide==="SHORT")shorts++;else waits++;
   }catch(e){waits++;}
   done++;
   document.getElementById("scanInfo").textContent="15m scan progress: "+done+"/"+top.length;
