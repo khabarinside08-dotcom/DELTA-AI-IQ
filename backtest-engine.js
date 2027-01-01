@@ -57,7 +57,7 @@ function simulate(c,i,s,feePct,product,equity){
  // feePct is round-trip percentage: half charged on entry notional, half on exit notional.
  const fees=(entryNotional+exitNotional)*(feePct/200);
  const netPnl=grossPnl-fees;
- return {qty,entry,exit,grossPnl,fees,netPnl,equityReturnPct:netPnl/equity*100,reason,bars:exitIndex-(i+1)+1,initialRiskUsd:qty*perContractStop,actualRiskPct:qty*perContractStop/equity*100,notionalUsd:notional};
+ return {qty,entry,exit,grossPnl,fees,netPnl,equityReturnPct:netPnl/equity*100,reason,bars:exitIndex-(i+1)+1,initialRiskUsd:qty*perContractStop,actualRiskPct:qty*perContractStop/equity*100,notionalUsd:entryNotional};
 }
 function stats(rows,startCapital){
  if(!rows.length)return {trades:0};
