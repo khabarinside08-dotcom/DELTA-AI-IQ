@@ -1,0 +1,32 @@
+name: BTC Hybrid V2 Historical Accuracy Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "hybrid-backtest-engine.js"
+      - "scripts/run-btc-hybrid-backtest.js"
+      - ".github/workflows/btc-hybrid-backtest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  btc-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run BTCUSD 365-day historical audit
+        run: node scripts/run-btc-hybrid-backtest.js
+      - name: Upload full trade-by-trade report
+        uses: actions/upload-artifact@v4
+        with:
+          name: btc-hybrid-v2-audit
+          path: btc-hybrid-v2-audit.json
+          if-no-files-found: error
+          retention-days: 30
