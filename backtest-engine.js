@@ -57,6 +57,13 @@ function stats(rows){
  const reasons=rows.map(x=>x.reason);
  return {trades:rows.length,wins:wins.length,losses:rows.length-wins.length,winRate:+(wins.length/rows.length*100).toFixed(1),netReturnPct:+((equity-1)*100).toFixed(3),sumTradeReturnsPct:+sumTrade.toFixed(3),avgReturnPerTradePct:+(sumTrade/rows.length).toFixed(3),profitFactor:grossLoss?+(grossProfit/grossLoss).toFixed(2):grossProfit?"∞":"0",maxDrawdownPct:+dd.toFixed(3),sl:reasons.filter(x=>x.startsWith("SL")).length,t1:reasons.filter(x=>x.startsWith("T1")).length,time:reasons.filter(x=>x==="TIME").length};
 }
+async function fetchProduct(symbol){
+ const res=await fetch(API+"/products/"+encodeURIComponent(symbol),{cache:"no-store"});
+ if(!res.ok)throw Error("Delta product API HTTP "+res.status);
+ const j=await res.json();if(!j.success||!j.result||j.result.symbol!==symbol)throw Error("Product specification unavailable for "+symbol);
+ const p=j.result;
+ return {symbol:p.symbol,description:p.description||p.short_description||"",contractType:p.contract_type||"UNKNOWN",state:p.state||"UNKNOWN",tradingStatus:p.trading_status||"UNKNOWN",notionalType:p.notional_type||"UNKNOWN",contractValue:p.contract_value??null,contractUnitCurrency:p.contract_unit_currency||"",tickSize:p.tick_size??null,settlingAsset:p.settling_asset?.symbol||"",quotingAsset:p.quoting_asset?.symbol||"",underlyingAsset:p.underlying_asset?.symbol||"",isQuanto:!!p.is_quanto,makerCommissionRate:p.maker_commission_rate??null,takerCommissionRate:p.taker_commission_rate??null,positionSizeLimit:p.position_size_limit??null,positionNotionalLimit:p.position_notional_limit??null};
+}
 async function fetchCandles(symbol){
  const end=Math.floor(Date.now()/1000),start=end-INTERVAL*MAX_BARS,url=new URL(API+"/history/candles");
  Object.entries({resolution:"15m",symbol,start,end}).forEach(([k,v])=>url.searchParams.set(k,v));
@@ -71,5 +78,5 @@ function run(c,feePct){
  const b=sequential(false),q=sequential(true);
  return {baseline:stats(b.trades),qualityFiltered:stats(q.trades),signalsTested:b.trades.length,filteredOut:q.skipped,method:{warmupCandles:WARMUP,maxHoldCandles:MAX_HOLD,roundTripCostPct:feePct,entry:"next candle open",stopDistance:"1.5 x ATR(14)",target:"1R (same distance as initial stop)",riskPerTrade:"1% of current equity, position sized to initial stop",costTreatment:"Round-trip cost charged on notional exposure",gapHandling:"Stop gaps fill at opening price; favorable target gaps fill at opening price",sameCandle:"If both stop and target are touched, stop first",positionRule:"One position at a time; next signal only after prior exit",equity:"Compounded account equity; drawdown from equity peak",filter:"EMA20 distance <=1.25 ATR; exclude RSI extreme; candle direction agrees"}};
 }
-window.DeltaBacktest={fetchCandles,run};
+window.DeltaBacktest={fetchProduct,fetchCandles,run};
 })();
