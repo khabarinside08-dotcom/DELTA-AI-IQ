@@ -75,7 +75,7 @@ No automatic trading or order execution.
 </p>
 </main>
 
-<script src="signal-engine.js?v=20270101-4"></script>
+<script src="signal-engine.js?v=20270101-5"></script>
 <script src="oi-funding.js"></script>
 
 <script>
@@ -163,16 +163,15 @@ async function startScan(){
  resultsBox.innerHTML="";
 
  try{
- // Products uses cursor pagination. Fetch every page; a single page can
- // contain only a small subset of the live contracts.
+ // Request the largest documented products page, following every cursor.
  const products=[];
  let after=null;
  const seenCursors=new Set();
- for(let page=0;page<30;page++){
+ for(let page=0;page<20;page++){
    const qs=new URLSearchParams({
      contract_types:"perpetual_futures",
      states:"live",
-     page_size:"100"
+     page_size:"500"
    });
    if(after)qs.set("after",after);
    status.textContent="Loading live futures page "+(page+1)+"...";
@@ -187,31 +186,23 @@ async function startScan(){
  const uniqueProducts=[...new Map(products.map(x=>[x.symbol,x])).values()];
  if(!uniqueProducts.length)throw Error("No live perpetual products returned");
 
- // Tickers accepts at most 10 symbols per request; combine all batches.
- const symbols=uniqueProducts.map(x=>x.symbol);
- const batches=[];
- for(let i=0;i<symbols.length;i+=10) batches.push(symbols.slice(i,i+10));
+ // Tickers without a symbols filter returns the available ticker list.
+ // Filter it locally; avoid the 10-symbol per-request limit entirely.
+ status.textContent="Loading all perpetual futures tickers...";
+ const tickerResponse=await getJSON(API+"/tickers?contract_types=perpetual_futures");
+ if(!tickerResponse.success)throw Error("Delta ticker API response error");
+ const tickers=tickerResponse.result||[];
+ const allowed=new Set(uniqueProducts.map(x=>x.symbol));
+ const matchedTickers=tickers.filter(x=>allowed.has(x.symbol));
 
- status.textContent="Loading ticker batches: "+batches.length+" requests...";
- const tickerPages=await Promise.all(batches.map(async(batch,index)=>{
-   try{
-     const url=API+"/tickers?symbols="+encodeURIComponent(batch.join(","));
-     const data=await getJSON(url);
-     if(!data.success)throw Error("Ticker batch API response error");
-     return data.result||[];
-   }catch(err){
-     console.error("Ticker batch "+(index+1)+" failed",err);
-     return [];
-   }
- }));
- const tickers=tickerPages.flat();
- const allowed=new Set(symbols);
+ status.textContent="Products: "+uniqueProducts.length+
+   " | Tickers: "+tickers.length+" | Matched: "+matchedTickers.length+
+   " | Selecting top 25...";
 
- const contracts=tickers
- .filter(x=>allowed.has(x.symbol))
+ const contracts=matchedTickers
  .map(x=>({
- symbol:x.symbol,
- volume:Number(x.turnover_usd||x.turnover||x.volume||0)
+   symbol:x.symbol,
+   volume:Number(x.turnover_usd||x.turnover||x.volume||0)
  }))
  .filter(x=>x.volume>0)
  .sort((a,b)=>b.volume-a.volume)
@@ -264,7 +255,7 @@ async function startScan(){
  resultsBox.innerHTML;
 
  status.textContent=
- "Top "+contracts.length+" candidates checked. Valid signals: "+results.length+"; failed: "+(contracts.length-results.length)+". See error cards for failed symbols.";
+ "Products: "+uniqueProducts.length+" | Tickers: "+tickers.length+" | Matched: "+matchedTickers.length+" | Top candidates: "+contracts.length+" | Valid signals: "+results.length+" | Failed: "+(contracts.length-results.length)+". See error cards for failures.";
 
  }catch(e){
  status.textContent="SCAN ERROR: "+e.message;
