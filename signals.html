@@ -75,7 +75,7 @@ No automatic trading or order execution.
 </p>
 </main>
 
-<script src="signal-engine.js?v=20270101-3"></script>
+<script src="signal-engine.js?v=20270101-4"></script>
 <script src="oi-funding.js"></script>
 
 <script>
@@ -163,15 +163,32 @@ async function startScan(){
  resultsBox.innerHTML="";
 
  try{
- const p=await getJSON(API+"/products?contract_types=perpetual_futures&states=live&page_size=200");
- if(!p.success)throw Error("Delta products API response error");
+ // Products uses cursor pagination. Fetch every page; a single page can
+ // contain only a small subset of the live contracts.
+ const products=[];
+ let after=null;
+ const seenCursors=new Set();
+ for(let page=0;page<30;page++){
+   const qs=new URLSearchParams({
+     contract_types:"perpetual_futures",
+     states:"live",
+     page_size:"100"
+   });
+   if(after)qs.set("after",after);
+   status.textContent="Loading live futures page "+(page+1)+"...";
+   const p=await getJSON(API+"/products?"+qs.toString());
+   if(!p.success)throw Error("Delta products API response error");
+   products.push(...(p.result||[]).filter(x=>x.symbol));
+   const next=p.meta&&p.meta.after;
+   if(!next||seenCursors.has(next))break;
+   seenCursors.add(next);
+   after=next;
+ }
+ const uniqueProducts=[...new Map(products.map(x=>[x.symbol,x])).values()];
+ if(!uniqueProducts.length)throw Error("No live perpetual products returned");
 
- const products=(p.result||[]).filter(x=>x.symbol);
- if(!products.length)throw Error("No live perpetual products returned");
-
- // Delta's ticker API limits symbol filters to 10 symbols per request.
- // Fetch every live product in batches, then rank the combined ticker data.
- const symbols=products.map(x=>x.symbol);
+ // Tickers accepts at most 10 symbols per request; combine all batches.
+ const symbols=uniqueProducts.map(x=>x.symbol);
  const batches=[];
  for(let i=0;i<symbols.length;i+=10) batches.push(symbols.slice(i,i+10));
 
