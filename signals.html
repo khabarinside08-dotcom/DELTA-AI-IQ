@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DELTA AI IQ | Futures Intelligence</title>
+<title>DELTA AI IQ | Futures Intelligence - Top 25</title>
 
 <style>
 *{box-sizing:border-box}
@@ -184,11 +184,12 @@ async function startScan(){
 
  if(!contracts.length)throw Error("No live contracts found");
 
- document.getElementById("scanned").textContent=contracts.length;
+ document.getElementById("scanned").textContent="0 / "+contracts.length;
 
  const results=[];
 
  for(let i=0;i<contracts.length;i++){
+ document.getElementById("scanned").textContent=(i+1)+" / "+contracts.length;
  const c=contracts[i];
 
  status.textContent="Analyzing "+c.symbol+" ("+(i+1)+"/"+contracts.length+")";
@@ -228,7 +229,7 @@ async function startScan(){
  resultsBox.innerHTML;
 
  status.textContent=
- "Scan complete: "+results.length+" valid contracts.";
+ "Top "+contracts.length+" candidates checked. Valid signals: "+results.length+"; failed: "+(contracts.length-results.length)+". See error cards for failed symbols.";
 
  }catch(e){
  status.textContent="SCAN ERROR: "+e.message;
