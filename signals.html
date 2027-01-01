@@ -62,7 +62,7 @@ button:disabled{opacity:.5}
 </div>
 
 <div class="top">
-<h3>Top 10 Volume Signals</h3>
+<h3>Top 25 Volume Signals</h3>
 <button id="refresh" onclick="startScan()">Refresh Scan</button>
 </div>
 
@@ -180,7 +180,7 @@ async function startScan(){
  }))
  .filter(x=>x.volume>0)
  .sort((a,b)=>b.volume-a.volume)
- .slice(0,10);
+ .slice(0,25);
 
  if(!contracts.length)throw Error("No live contracts found");
 
