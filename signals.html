@@ -76,7 +76,7 @@ No automatic trading or order execution.
 </main>
 
 <script src="signal-engine.js?v=20270101-5"></script>
-<script src="oi-funding.js"></script>
+<script src="oi-funding.js?v=20270101-6"></script>
 
 <script>
 const API="https://api.india.delta.exchange/v2";
@@ -133,14 +133,14 @@ function card(s,oi,mtf,finalSide){
  <div class="grid">
  ${metric("Current OI",fmt(o.currentOI))}
  ${metric("OI Change",fmt(o.oiChangePercent))}
- ${metric("Funding",fmt(o.fundingPercent))}
+ ${metric("Funding raw (unverified)",fmt(o.fundingRawLatest))}
  ${metric("Market Bias",interpretation.bias||"UNAVAILABLE")}
  ${metric("Bias Confirmation",finalSide===s.side&&finalSide!=="WAIT"?"CONFIRMED": "NOT CONFIRMED")}
  </div>
 
  <div class="reason">${interpretation.explanation||"OI data unavailable"}</div>
  <div class="reason"><b>15m:</b> ${(s.reasons||[]).join(", ")}</div>
- <div class="reason"><b>Final decision:</b> ${finalSide==="WAIT"?"Technical direction did not match the OI + Price + Funding confirmation. No directional signal issued.":"15m technical direction agrees with the Market Bias confirmation."}</div>
+ <div class="reason"><b>Final decision:</b> ${finalSide==="WAIT"?"Technical direction did not match the timestamp-aligned price + OI confirmation, or the data was insufficient. No directional signal issued.":"15m technical direction agrees with the timestamp-aligned price + OI confirmation."}</div>
  </div>`;
 }
 
