@@ -21,16 +21,16 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d18;padding:12px;
 </style></head>
 <body>
 <h1>◆ DELTA AI IQ — Hybrid Backtest Lab</h1>
-<p class="muted">Separate historical research engine. Requests 365 calendar days in safe API-sized chunks, using closed 1D / 4H / 1H regime, exact timestamp-aligned hourly OI, and confirmed 15m BOS entry. It does not change live Signals or place orders.</p>
+<p class="muted">Multi-coin historical research engine. It checks live Delta contract metadata first, then tests supported USD-settled linear perpetuals using 365-day closed 1D / 4H / 1H regimes, timestamp-aligned hourly OI and confirmed 15m BOS. Unsupported contracts or insufficient history are skipped. It does not change live Signals or place orders.</p>
 <section class="panel"><div class="row">
-<div><label for="symbol">Futures symbol (v1)</label><input id="symbol" value="BTCUSD" readonly></div>
+<div><label>Research universe</label><input value="BTCUSD · ETHUSD · SOLUSD · XRPUSD · BNBUSD" readonly></div>
 <div><label for="fee">Round-trip fee (% notional)</label><input id="fee" type="number" min="0" max="2" step="0.01" value="0.10"></div>
 <div><label for="slip">Slippage (basis points per side)</label><input id="slip" type="number" min="0" max="50" step="0.5" value="1"></div>
 <div><label for="capital">Starting equity (USD)</label><input id="capital" type="number" min="100" step="100" value="10000"></div>
-<button id="run">Run Hybrid Backtest</button><a href="backtest.html">15m Baseline</a><a href="signals.html">Back to Signals</a>
-</div><div id="status" aria-live="polite">Ready. BTCUSD only in this research version.</div></section>
+<button id="run">Run Multi-Coin Test</button><a href="backtest.html">15m Baseline</a><a href="signals.html">Back to Signals</a>
+</div><div id="status" aria-live="polite">Ready. Contract specifications and history will be validated coin by coin.</div></section>
 <section class="panel"><h3>Hybrid rules</h3><p class="muted"><span class="pill">1D + 4H + 1H</span> all must agree on EMA20/50/100 and RSI regime. <span class="pill">OI confirmation</span> requires exact aligned 1H price/OI observations over four hours. <span class="pill">15m entry</span> requires confirmed swing BOS, directional candle, EMA20/50 alignment and RSI guard. Stop is beyond the last confirmed swing with a 0.15 ATR buffer; trades with stop distance above 3 ATR are rejected. Target is 1.5R, maximum hold 8 hours.</p><p class="muted">Only higher-timeframe candles whose close time is at or before the 15m decision close are used. A swing is available only after its two right-side candles have closed.</p></section>
-<section class="panel"><h3>Live BTCUSD contract specification</h3><div id="contract" class="muted">Fetched before test.</div></section>
+<section class="panel"><h3>Contract eligibility</h3><div id="contract" class="muted">Each coin must pass live contract metadata checks before sizing is allowed.</div></section>
 <section id="results" class="grid"></section>
 <section class="panel"><h3>Data quality & limitations</h3><div id="quality" class="muted">No run yet.</div><p class="muted">Preliminary research only, not a validated profitable strategy. Funding is excluded because its units/semantics remain unverified. Slippage is a simple per-side estimate, not a full order-book model. No liquidation, margin maintenance, partial exits, portfolio overlap, or exchange-specific margin simulation. IS/OOS are chronological 70/30 segments and each starts with configured equity.</p></section>
 <section class="panel"><h3>Signal diagnostics</h3><div id="diagnostics" class="muted">No run yet.</div></section>
@@ -39,7 +39,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080d18;padding:12px;
 <section class="panel"><h3>Trade chronology & risk audit</h3><div id="audit" class="muted">No run yet.</div></section>
 <section class="panel"><h3>Trade-by-trade audit</h3><div id="trades" class="muted">No run yet.</div></section>
 <section class="panel"><h3>Raw report</h3><pre id="raw">No run yet.</pre></section>
-<script src="hybrid-backtest-engine.js?v=validation-audit-20270101"></script>
+<script src="hybrid-backtest-engine.js?v=multi-coin-20270101"></script>
 <script>
 const el=id=>document.getElementById(id);
 const btn=el("run"),status=el("status");
@@ -51,22 +51,21 @@ function card(title,s){
 btn.addEventListener("click",async()=>{
  const fee=Number(el("fee").value),slip=Number(el("slip").value),capital=Number(el("capital").value);
  if(!Number.isFinite(fee)||fee<0||fee>2||!Number.isFinite(slip)||slip<0||slip>50||!Number.isFinite(capital)||capital<100){status.textContent="Check fee, slippage and starting equity values.";return;}
- btn.disabled=true;el("results").innerHTML="";el("raw").textContent="Fetching closed candles and aligned OI…";status.textContent="Loading BTCUSD history and contract data…";
+ btn.disabled=true;el("results").innerHTML="";el("raw").textContent="Preparing multi-coin test…";status.textContent="Checking Delta live contract specifications…";
  try{
-  const product=await DeltaHybridBacktest.fetchProduct("BTCUSD");
-  el("contract").innerHTML=table(["Contract field","Live API value"],[['Contract',product.description],['Contract value',product.contractValue+' '+product.contractUnitCurrency],['Quote / settlement',product.quotingAsset+' / '+product.settlingAsset],['Taker fee per side',(product.takerCommissionRate*100).toFixed(4)+'%']]);
-  const data=await DeltaHybridBacktest.load("BTCUSD");status.textContent="Data loaded. Calculating hybrid signals and validation checks…";
-  const report=await DeltaHybridBacktest.run(data,product,{feePct:fee,slippageBps:slip,startCapital:capital},p=>{status.textContent="Calculating "+p.stage+" — "+p.percent+"%";});report.product=product;
-  el("results").innerHTML=card("Full sample",report.full)+card("In-sample — first 70%",report.inSample)+card("Out-of-sample — last 30%",report.outOfSample);
-  const d=report.diagnostics;
-  el("diagnostics").innerHTML=table(["Signal diagnostic","Full","In-sample","Out-of-sample"],['barsEvaluated','bullishHTF','bearishHTF','oiBullish','oiBearish','long15mTrigger','short15mTrigger','longCandidates','shortCandidates','wait'].map(k=>[k,d.full[k],d.inSample[k],d.outOfSample[k]]));
-  el("directional").innerHTML=table(["Side","Trades","Win rate","Net P&L","Net PF","Max DD"],["long","short"].map(k=>{const x=report.directional[k];return [k.toUpperCase(),x.trades,(x.winRate??"—")+(x.trades?"%":""),"$"+(x.netPnlUsd??0),x.profitFactor??"—",(x.maxDrawdownPct??0)+"%"];}))+'<p class="muted">LONG and SHORT are isolated subsets, not a combined portfolio simulation.</p>';
-  el("costs").innerHTML=table(["Round-trip fee","Slippage / side","Trades","Net P&L","Net return","Net PF","Max DD"],report.costScenarios.map(x=>[x.roundTripFeePct.toFixed(2)+"%",x.slippageBpsPerSide+" bps",x.trades,"$"+x.netPnlUsd,x.netReturnPct+"%",x.profitFactor,x.maxDrawdownPct+"%"]));
-  el("audit").innerHTML=table(["Audit","Result"],[["Trade order chronological",report.tradeAudit.chronological],["Overlapping positions",report.tradeAudit.overlappingPositions],["One position at a time",report.tradeAudit.onePositionAtATime],["Average actual risk",report.tradeAudit.averageActualRiskPct+"%"],["Contract quantity range",report.tradeAudit.minimumContracts+" – "+report.tradeAudit.maximumContracts]])+'<p class="muted">Cost scenarios rerun identical signal rules while varying only fee and slippage assumptions.</p>';
-  el("trades").innerHTML=report.tradeLog.length?table(["Side","Signal time (UTC)","Entry","Exit","Contracts","Gross P&L","Fees","Net P&L","Exit"],report.tradeLog.map(t=>[t.side,t.signalTime,t.entry,t.exit,t.contracts,"$"+t.grossPnl,"$"+t.fees,"$"+t.netPnl,t.exitReason])):"No executed trades.";
-  el("quality").innerHTML=table(["Data check","Value"],[["Requested lookback",data.quality.lookbackDays+" days"],["Closed 15m / 1H / 4H / 1D",data.quality.closed15m+" / "+data.quality.closed1h+" / "+data.quality.closed4h+" / "+data.quality.closed1d],["Aligned hourly price/OI",data.quality.oiAlignedHourly],["Invalid / duplicate rows",data.quality.invalidRows+" / "+data.quality.duplicates],["Timestamp gaps 15m/1h/4h/1d",Object.values(data.quality.gaps).join(" / ")],["OOS starts",report.splitTime],["Rejected setups full / IS / OOS",report.rejectedSetups.full+" / "+report.rejectedSetups.inSample+" / "+report.rejectedSetups.outOfSample]]);
-  status.textContent="Hybrid validation audit completed. Preliminary research only; not a performance claim.";
-  el("raw").textContent=JSON.stringify(report,null,2);
- }catch(e){status.textContent="Hybrid backtest failed: "+e.message;el("raw").textContent=e.stack||e.message;}finally{btn.disabled=false;}
+  const symbols=["BTCUSD","ETHUSD","SOLUSD","XRPUSD","BNBUSD"];
+  const report=await DeltaHybridBacktest.runMulti(symbols,{feePct:fee,slippageBps:slip,startCapital:capital},p=>{status.textContent=p.stage+(p.percent?" — "+p.percent+"%":"");});
+  const rows=report.results.map(x=>[x.symbol,x.quality.closed15m,x.full.trades,x.full.netReturnPct+"%",x.full.profitFactor,x.inSample.netReturnPct+"%",x.outOfSample.trades,x.outOfSample.netReturnPct+"%",x.outOfSample.profitFactor,x.outOfSample.maxDrawdownPct+"%"]);
+  el("results").innerHTML='<article class="tile"><h3>Multi-coin summary</h3><div class="big">'+report.summary.tested+' / '+report.summary.requested+'</div><p class="muted">Coins tested successfully · '+report.summary.skipped+' skipped · OOS positive '+report.summary.positiveOOS+' / negative '+report.summary.negativeOOS+'</p>'+table(["Coin","15m bars","Full trades","Full net","Full PF","IS net","OOS trades","OOS net","OOS PF","OOS DD"],rows)+'</article>';
+  el("contract").innerHTML=report.results.length?table(["Coin","Contract value","Unit","Quote / settle","Taker fee / side"],report.results.map(x=>[x.symbol,x.product.contractValue,x.product.contractUnitCurrency,x.product.quotingAsset+" / "+x.product.settlingAsset,(x.product.takerCommissionRate*100).toFixed(4)+"%"])):"No coin passed the contract eligibility checks."; 
+  el("directional").innerHTML=report.results.length?report.results.map(x=>'<h4>'+x.symbol+'</h4>'+table(["Side","Trades","Win rate","Net P&L","Net PF"],["long","short"].map(k=>{const d=x.directional[k];return [k.toUpperCase(),d.trades,d.trades?d.winRate+"%":"—","$"+d.netPnlUsd,d.profitFactor];}))).join(""):"No directional results."; 
+  el("costs").innerHTML=report.results.length?report.results.map(x=>'<h4>'+x.symbol+'</h4>'+table(["Fee RT","Slip/side","Trades","Net P&L","Return","PF"],x.costScenarios.map(v=>[v.roundTripFeePct+"%",v.slippageBpsPerSide+" bps",v.trades,"$"+v.netPnlUsd,v.netReturnPct+"%",v.profitFactor]))).join(""):"No cost scenarios."; 
+  el("audit").innerHTML=report.results.length?report.results.map(x=>'<h4>'+x.symbol+'</h4>'+table(["Audit","Value"],[["Chronological",x.tradeAudit.chronological],["Overlaps",x.tradeAudit.overlappingPositions],["One position at a time",x.tradeAudit.onePositionAtATime],["Average actual risk",x.tradeAudit.averageActualRiskPct+"%"],["OOS begins",x.splitTime],["Closed 1H / 4H / 1D",x.quality.closed1h+" / "+x.quality.closed4h+" / "+x.quality.closed1d],["Aligned OI rows",x.quality.oiAlignedHourly],["Rejected full / IS / OOS",x.rejectedSetups.full+" / "+x.rejectedSetups.inSample+" / "+x.rejectedSetups.outOfSample]])).join(""):"No audit data."; 
+  el("diagnostics").innerHTML=report.results.length?report.results.map(x=>'<h4>'+x.symbol+'</h4>'+table(["Diagnostic","Full","IS","OOS"],["barsEvaluated","bullishHTF","bearishHTF","oiBullish","oiBearish","long15mTrigger","short15mTrigger","longCandidates","shortCandidates","wait"].map(k=>[k,x.diagnostics.full[k],x.diagnostics.inSample[k],x.diagnostics.outOfSample[k]]))).join(""):"No diagnostics."; 
+  el("quality").innerHTML=table(["Coin","Requested days","First 15m","Last 15m","Invalid","Duplicates","Gaps 15m/1h/4h/1d"],report.results.map(x=>[x.symbol,x.quality.lookbackDays,x.quality.first15m,x.quality.last15m,x.quality.invalidRows,x.quality.duplicates,Object.values(x.quality.gaps).join(" / ")]))+(report.skipped.length?'<h4>Skipped coins</h4>'+table(["Coin","Reason"],report.skipped.map(x=>[x.symbol,x.reason])):"");
+  const tradeRows=report.results.flatMap(x=>x.tradeLog.map(t=>[x.symbol,t.side,t.signalTime,t.entry,t.exit,t.contracts,"$"+t.netPnl,t.exitReason]));
+  el("trades").innerHTML=tradeRows.length?table(["Coin","Side","Signal time UTC","Entry","Exit","Contracts","Net P&L","Exit"],tradeRows):"No executed trades."; 
+  status.textContent="Multi-coin validation completed. Review OOS results and skipped instruments; preliminary research only.";el("raw").textContent=JSON.stringify(report,null,2);
+ }catch(e){status.textContent="Multi-coin backtest failed: "+e.message;el("raw").textContent=e.stack||e.message;}finally{btn.disabled=false;}
 });
 </script></body></html>
