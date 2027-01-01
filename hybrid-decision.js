@@ -75,7 +75,7 @@ function analyze(signal,oi,mtf,structure,entry){
  const approved=allCriticalReady&&leader!=="WAIT"&&leaderScore>=65&&gap>=15&&matchingOI&&matchingTechnical&&matchingMTF&&matchingStructure&&(entry.grade==="BETTER"||entry.grade==="WATCH");
  const finalSide=approved?leader:"WAIT";
  if(!matchingTechnical)reasons.push("15m technical direction does not agree with the composite leader");
- if(!matchingMTF)reasons.push("At least two higher timeframes do not confirm the composite direction");
+ if(!matchingMTF)reasons.push("All three higher timeframes (1D, 4H and 1H) do not confirm the composite direction");
  if(!matchingStructure)reasons.push("Confirmed swing structure and BOS/CHoCH do not agree");
  if(!matchingOI)reasons.push("Aligned price/OI confirmation does not agree");
  if(leaderScore<65)reasons.push("Composite score is below the 65/100 activation threshold");
