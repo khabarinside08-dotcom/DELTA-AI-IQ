@@ -1,4 +1,4 @@
-/* DELTA AI IQ — Historical Hybrid Backtest v1
+/* DELTA AI IQ — Historical Hybrid Backtest v1.1
  * Causal multi-timeframe alignment: only higher-timeframe bars closed by the 15m decision close.
  * OI is exact-timestamp aligned to closed hourly price candles; funding excluded until units verified.
  * BTCUSD-only contract sizing; no live signal/order path is touched.
@@ -7,7 +7,7 @@
 "use strict";
 const API="https://api.india.delta.exchange/v2";
 const SEC={ "15m":900,"1h":3600,"4h":14400,"1d":86400 };
-const LOOKBACK_DAYS=180, CHUNK_BARS=1800, WARMUP=120, MAX_HOLD=32, RISK_PCT=1;
+const LOOKBACK_DAYS=365, CHUNK_BARS=1800, WARMUP=120, MAX_HOLD=32, RISK_PCT=1;
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function ema(values,p){if(values.length<p)return NaN;let x=avg(values.slice(0,p)),k=2/(p+1);for(let i=p;i<values.length;i++)x=values[i]*k+ x*(1-k);return x;}
@@ -146,7 +146,7 @@ function run(data,product,opts){
   return {rows,rejected,diagnostics:diag};
  }
  const all=simulateRange(WARMUP,c.length),train=simulateRange(WARMUP,split),test=simulateRange(split,c.length);
- return {symbol:data.symbol,closedCandles:c.length,splitIndex:split,splitTime:new Date(c[split].time*1000).toISOString(),full:stats(all.rows,start),inSample:stats(train.rows,start),outOfSample:stats(test.rows,start),rejectedSetups:{full:all.rejected,inSample:train.rejected,outOfSample:test.rejected},diagnostics:{full:all.diagnostics,inSample:train.diagnostics,outOfSample:test.diagnostics},tradeLog:all.rows.map(t=>({side:t.side,signalTime:new Date(t.signalTime*1000).toISOString(),entryTime:new Date(t.entryTime*1000).toISOString(),entry:+t.entry.toFixed(2),exit:+t.exit.toFixed(2),contracts:t.qty,grossPnl:+t.grossPnl.toFixed(2),fees:+t.fees.toFixed(2),netPnl:+t.netPnl.toFixed(2),exitReason:t.reason,barsHeld:t.bars,reason:t.reasonText})),dataQuality:data.quality,settings:{startCapitalUsd:start,riskPerTradePct:RISK_PCT,roundTripFeePct:fee,slippageBpsPerSide:slip,entry:"Next 15m candle open",stop:"Last confirmed 15m swing ± 0.15 ATR; reject if risk > 3 ATR",target:"1.5R",maxHoldCandles:MAX_HOLD,position:"One trade at a time",higherTimeframe:"Only fully closed 1D/4H/1H candles as of each 15m signal close",oi:"Exact timestamp aligned closed 1H price/OI; compare 4 hours",funding:"Excluded: units/semantics not yet verified",structure:"Confirmed 2-left/2-right pivots; BOS required",history:"180 calendar days requested in chunks of at most 1800 candles per API request",split:"Chronological 70% in-sample / 30% out-of-sample; each segment starts with same starting equity"}};
+ return {symbol:data.symbol,closedCandles:c.length,splitIndex:split,splitTime:new Date(c[split].time*1000).toISOString(),full:stats(all.rows,start),inSample:stats(train.rows,start),outOfSample:stats(test.rows,start),rejectedSetups:{full:all.rejected,inSample:train.rejected,outOfSample:test.rejected},diagnostics:{full:all.diagnostics,inSample:train.diagnostics,outOfSample:test.diagnostics},tradeLog:all.rows.map(t=>({side:t.side,signalTime:new Date(t.signalTime*1000).toISOString(),entryTime:new Date(t.entryTime*1000).toISOString(),entry:+t.entry.toFixed(2),exit:+t.exit.toFixed(2),contracts:t.qty,grossPnl:+t.grossPnl.toFixed(2),fees:+t.fees.toFixed(2),netPnl:+t.netPnl.toFixed(2),exitReason:t.reason,barsHeld:t.bars,reason:t.reasonText})),dataQuality:data.quality,settings:{startCapitalUsd:start,riskPerTradePct:RISK_PCT,roundTripFeePct:fee,slippageBpsPerSide:slip,entry:"Next 15m candle open",stop:"Last confirmed 15m swing ± 0.15 ATR; reject if risk > 3 ATR",target:"1.5R",maxHoldCandles:MAX_HOLD,position:"One trade at a time",higherTimeframe:"Only fully closed 1D/4H/1H candles as of each 15m signal close",oi:"Exact timestamp aligned closed 1H price/OI; compare 4 hours",funding:"Excluded: units/semantics not yet verified",structure:"Confirmed 2-left/2-right pivots; BOS required",history:"365 calendar days requested in chunks of at most 1800 candles per API request",split:"Chronological 70% in-sample / 30% out-of-sample; each segment starts with same starting equity"}};
 }
 window.DeltaHybridBacktest={fetchProduct,load,run};
 })();
