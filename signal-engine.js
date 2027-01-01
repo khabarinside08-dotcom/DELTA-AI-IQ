@@ -198,11 +198,12 @@
     if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
     const score = Math.max(longScore, shortScore);
-    // Use a practical evidence threshold while retaining WAIT for weak or
-    // conflicting markets. A signal is never forced just to avoid WAIT.
+    const scoreGap = Math.abs(longScore - shortScore);
+    // Directional signals require a minimum evidence score and clear
+    // separation between bullish and bearish evidence.
     const side =
-      score >= 60 && longScore > shortScore ? "LONG" :
-      score >= 60 && shortScore > longScore ? "SHORT" :
+      score >= 45 && scoreGap >= 8 && longScore > shortScore ? "LONG" :
+      score >= 45 && scoreGap >= 8 && shortScore > longScore ? "SHORT" :
       "WAIT";
 
     const risk = atrValue * 1.5;
