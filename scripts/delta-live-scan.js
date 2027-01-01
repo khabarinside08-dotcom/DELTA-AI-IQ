@@ -138,5 +138,34 @@ async function mapLimit(items, limit, fn) {
   fs.mkdirSync("artifacts", { recursive: true });
   fs.writeFileSync(path.join("artifacts", "delta-live-scan-report.json"), JSON.stringify(report, null, 2));
   console.log("LIVE_SCAN_REPORT=" + JSON.stringify(report.summary || { fatalError: report.fatalError }));
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const lines = [
+      "# Delta AI IQ — Live Scan Validation",
+      "",
+      "- Started: " + report.startedAt,
+      "- Completed: " + report.completedAt,
+      "- Live products: " + report.products,
+      "- Perpetual tickers: " + report.tickers,
+      "- Product/ticker matches: " + report.matched,
+      "- Contracts scanned: " + report.candidates,
+      "",
+      "## Result",
+      "",
+      report.summary
+        ? "| Successful | Failed | LONG | SHORT | WAIT | Input errors | Avg ms |\\n|---:|---:|---:|---:|---:|---:|---:|\\n| " +
+          [report.summary.successful, report.summary.failed, report.summary.long, report.summary.short, report.summary.wait, report.summary.errors, report.summary.averageElapsedMs].join(" | ") + " |"
+        : "Fatal error: " + report.fatalError,
+      "",
+      "## Contract details",
+      "",
+      "| Symbol | Final | Technical | Bull | Bear | Gap | 1D | 4H | 1H | OI bias | OI window | Entry | Errors |",
+      "|---|---|---|---:|---:|---:|---|---|---|---|---|---|---|",
+      ...report.results.map(x => "| " + [x.symbol, x.finalSide, x.technicalSide, x.bullishEvidence ?? "-", x.bearishEvidence ?? "-", x.scoreGap ?? "-", x.mtf?.daily ?? "-", x.mtf?.fourHour ?? "-", x.mtf?.oneHour ?? "-", x.oi?.bias ?? "-", x.oi?.exactFourHourWindow ?? "-", x.entryGrade, x.errors.join("; ") || "-"].join(" | ") + " |"),
+      "",
+      "Evidence scores are not win probabilities. Read-only scan; no orders placed.",
+      ""
+    ];
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\\n"));
+  }
   if (report.fatalError || !report.summary || report.summary.successful === 0) process.exitCode = 1;
 })();
