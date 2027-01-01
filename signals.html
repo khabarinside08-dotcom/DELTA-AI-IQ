@@ -80,6 +80,7 @@ No automatic trading or order execution.
 <script src="oi-funding.js?v=20270101-6"></script>
 <script src="multi-timeframe.js?v=20270101-3"></script>
 <script src="market-structure.js?v=20270101-1"></script>
+<script src="entry-quality.js?v=20270101-1"></script>
 
 <script>
 const API="https://api.india.delta.exchange/v2";
@@ -94,7 +95,7 @@ function metric(label,value){
  return `<div class="metric"><small>${label}</small><b>${value}</b></div>`;
 }
 
-function card(s,oi,mtf,structure,finalSide){
+function card(s,oi,mtf,structure,entry,finalSide){
  const i=s.indicators||{};
  const o=oi||{};
  const interpretation=o.interpretation||{};
@@ -153,6 +154,15 @@ function card(s,oi,mtf,structure,finalSide){
  ${metric("Last Swing Low",fmt(structure?.lastConfirmedSwingLow))}
  </div>
  <div class="reason">${structure?.note||"Structure analysis unavailable."} This does not control the final signal.</div>
+
+ <div class="section">HYBRID ENTRY QUALITY (SHADOW TEST)</div>
+ <div class="grid">
+ ${metric("Entry Assessment",entry?.status||"UNAVAILABLE")}
+ ${metric("Quality Grade",entry?.grade||"UNAVAILABLE")}
+ ${metric("Distance from EMA20",entry?.distanceATR===null||entry?.distanceATR===undefined?"Unavailable":entry.distanceATR+" ATR")}
+ ${metric("MTF / Structure",entry?.mtfAligned&&entry?.structureAligned?"ALIGNED":"NOT ALIGNED")}
+ </div>
+ <div class="reason">${entry?.reason||"Entry quality unavailable."} This is a diagnostic only; it does not control the final signal.</div>
 
  <div class="section">OI & FUNDING</div>
  <div class="grid">
@@ -264,10 +274,13 @@ async function startScan(){
  }
 
  let structure=null;
+ let entry=null;
  try{
- structure=window.DeltaMarketStructure.analyze(await window.DeltaSignalEngine.getCandles(c.symbol));
+ const closedCandles=await window.DeltaSignalEngine.getCandles(c.symbol);
+ structure=window.DeltaMarketStructure.analyze(closedCandles);
+ entry=window.DeltaEntryQuality.analyze(signal,closedCandles,mtf,structure);
  }catch(e){
- console.warn("Market structure shadow error",e);
+ console.warn("Structure/entry-quality shadow error",e);
  }
 
  // Keep the existing final signal unchanged while higher-timeframe results are shadow-tested.
@@ -276,7 +289,7 @@ async function startScan(){
    bias==="BULLISH CONFIRMATION" && signal.side==="LONG" ? "LONG" :
    bias==="BEARISH CONFIRMATION" && signal.side==="SHORT" ? "SHORT" :
    "WAIT";
- results.push({signal,oi,mtf,structure,finalSide});
+ results.push({signal,oi,mtf,structure,entry,finalSide});
 
  }catch(e){
  console.error(c.symbol,e);
@@ -296,7 +309,7 @@ async function startScan(){
  document.getElementById("waits").textContent=waits;
 
  resultsBox.innerHTML=
- results.map(x=>card(x.signal,x.oi,x.mtf,x.structure,x.finalSide)).join("")+
+ results.map(x=>card(x.signal,x.oi,x.mtf,x.structure,x.entry,x.finalSide)).join("")+
  resultsBox.innerHTML;
 
  status.textContent=
