@@ -66,7 +66,7 @@ function analyze(signal,oi,mtf,structure,entry){
  const leaderScore=Math.max(bullTotal,bearTotal);
  const matchingOI=leader==="LONG"?bias==="BULLISH CONFIRMATION":leader==="SHORT"?bias==="BEARISH CONFIRMATION":false;
  const matchingTechnical=technicalSide===leader;
- const matchingMTF=leader==="LONG"?mtfBull>=18:leader==="SHORT"?mtfBear>=18:false;
+ const matchingMTF=allCriticalReady&&frames.every(([name,frame])=>frame.trend===(leader==="LONG"?"BULLISH":"BEARISH"));
  const matchingStructure=leader==="LONG"
   ?structure?.trend==="BULLISH"&&(structure.event==="BULLISH BOS"||structure.event==="BULLISH CHoCH")
   :leader==="SHORT"
