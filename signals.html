@@ -49,7 +49,7 @@ button:disabled{opacity:.5}
 <div class="top">
 <div>
 <h2>AI Futures Picks</h2>
-<small>15m Entry | 1H Trend | 4H Major Trend</small>
+<small>15-minute closed-candle signals | Real Delta Exchange data</small>
 </div>
 <a class="back" href="index.html">Market Home</a>
 </div>
@@ -77,7 +77,6 @@ No automatic trading or order execution.
 
 <script src="signal-engine.js"></script>
 <script src="oi-funding.js"></script>
-<script src="multi-timeframe.js"></script>
 
 <script>
 const API="https://api.india.delta.exchange/v2";
@@ -97,12 +96,6 @@ function card(s,oi,mtf,finalSide){
  const o=oi||{};
  const interpretation=o.interpretation||{};
 
- const one=mtf?.oneHour?.trend||"UNAVAILABLE";
- const four=mtf?.fourHour?.trend||"UNAVAILABLE";
-
- const error1=mtf?.oneHour?.error||"None";
- const error4=mtf?.fourHour?.error||"None";
-
  const cls=finalSide==="LONG"?"green":
            finalSide==="SHORT"?"red":"yellow";
 
@@ -118,9 +111,7 @@ function card(s,oi,mtf,finalSide){
 
  <div class="grid">
  ${metric("15m Technical",s.side)}
- ${metric("Score",s.score+"/85")}
- ${metric("1H Trend",one)}
- ${metric("4H Trend",four)}
+ ${metric("Bullish/Bearish Score",s.score+"/100")}
  </div>
 
  <div class="section">ENTRY & STOP LOSS</div>
@@ -146,8 +137,6 @@ function card(s,oi,mtf,finalSide){
  </div>
 
  <div class="reason">${interpretation.explanation||"OI data unavailable"}</div>
- <div class="reason"><b>1H API:</b> ${error1}</div>
- <div class="reason"><b>4H API:</b> ${error4}</div>
  <div class="reason"><b>15m:</b> ${(s.reasons||[]).join(", ")}</div>
  </div>`;
 }
@@ -206,39 +195,14 @@ async function startScan(){
  const signal=await window.DeltaSignalEngine.getSignal(c.symbol);
 
  let oi=null;
- let mtf=null;
-
  try{
  oi=await window.DeltaOIFunding.getAnalysis(c.symbol);
  }catch(e){
  console.warn("OI error",e);
  }
 
- try{
- mtf=await window.DeltaMultiTimeframe.analyze(c.symbol);
- }catch(e){
- console.warn("MTF error",e);
- }
-
- let finalSide="WAIT";
-
- if(
- signal.side==="LONG" &&
- mtf?.oneHour?.trend==="BULLISH" &&
- mtf?.fourHour?.trend==="BULLISH"
- ){
- finalSide="LONG";
- }
-
- if(
- signal.side==="SHORT" &&
- mtf?.oneHour?.trend==="BEARISH" &&
- mtf?.fourHour?.trend==="BEARISH"
- ){
- finalSide="SHORT";
- }
-
- results.push({signal,oi,mtf,finalSide});
+ // 15m engine is the sole signal timeframe; no unavailable 1H/4H gate.
+ results.push({signal,oi,finalSide:signal.side});
 
  }catch(e){
  console.error(c.symbol,e);
