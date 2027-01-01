@@ -212,6 +212,9 @@
       timeframe: "15m",
       side,
       score: Math.min(100, Math.round(score)),
+      bullishScore: Math.min(100, Math.round(longScore)),
+      bearishScore: Math.min(100, Math.round(shortScore)),
+      scoreGap: Math.round(scoreGap),
       entry: price,
       stopLoss: side === "LONG" ? price - risk :
                 side === "SHORT" ? price + risk : null,
