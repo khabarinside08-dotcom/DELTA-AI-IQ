@@ -119,7 +119,7 @@ function card(s,oi,mtf,finalSide){
  <div class="section">ENTRY & STOP LOSS</div>
  <div class="grid">
  ${metric("Entry",fmt(s.entry))}
- ${metric("Stop Loss",fmt(s.stopLoss))}
+ ${metric("Stop Loss",finalSide==="LONG"?fmt(s.entry-i.atr14*1.5):finalSide==="SHORT"?fmt(s.entry+i.atr14*1.5):"Unavailable")}
  ${metric("ATR 14",fmt(i.atr14))}
  ${metric("RSI 14",fmt(i.rsi14))}
  ${metric("ADX 14",fmt(i.adx14))}
@@ -127,8 +127,7 @@ function card(s,oi,mtf,finalSide){
  </div>
 
  <div class="section">TARGETS</div>
- ${metric("T1 / T2 / T3",
- (s.targets||[]).length?s.targets.map(fmt).join(" / "):"Unavailable")}
+ ${metric("T1 / T2 / T3",finalSide==="LONG"?[1,2,3].map(n=>fmt(s.entry+i.atr14*1.5*n)).join(" / "):finalSide==="SHORT"?[1,2,3].map(n=>fmt(s.entry-i.atr14*1.5*n)).join(" / "):"Unavailable")}
 
  <div class="section">OI & FUNDING</div>
  <div class="grid">
@@ -136,10 +135,12 @@ function card(s,oi,mtf,finalSide){
  ${metric("OI Change",fmt(o.oiChangePercent))}
  ${metric("Funding",fmt(o.fundingPercent))}
  ${metric("Market Bias",interpretation.bias||"UNAVAILABLE")}
+ ${metric("Bias Confirmation",finalSide===s.side&&finalSide!=="WAIT"?"CONFIRMED": "NOT CONFIRMED")}
  </div>
 
  <div class="reason">${interpretation.explanation||"OI data unavailable"}</div>
  <div class="reason"><b>15m:</b> ${(s.reasons||[]).join(", ")}</div>
+ <div class="reason"><b>Final decision:</b> ${finalSide==="WAIT"?"Technical direction did not match the OI + Price + Funding confirmation. No directional signal issued.":"15m technical direction agrees with the Market Bias confirmation."}</div>
  </div>`;
 }
 
@@ -231,7 +232,12 @@ async function startScan(){
  }
 
  // 15m engine is the sole signal timeframe; no unavailable 1H/4H gate.
- results.push({signal,oi,finalSide:signal.side});
+ const bias=oi?.interpretation?.bias||"UNAVAILABLE";
+ const finalSide=
+   bias==="BULLISH CONFIRMATION" && signal.side==="LONG" ? "LONG" :
+   bias==="BEARISH CONFIRMATION" && signal.side==="SHORT" ? "SHORT" :
+   "WAIT";
+ results.push({signal,oi,finalSide});
 
  }catch(e){
  console.error(c.symbol,e);
