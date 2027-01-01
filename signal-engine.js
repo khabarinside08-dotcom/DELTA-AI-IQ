@@ -170,8 +170,10 @@
     if (e50[last] > e100[last]) longScore += 10;
     else shortScore += 10;
 
-    if (rsiValue >= 52 && rsiValue <= 68) longScore += 15;
-    if (rsiValue <= 48 && rsiValue >= 32) shortScore += 15;
+    // RSI direction is measured around the neutral 50 line.
+    // Extreme readings still count as directional evidence, but are flagged below.
+    if (rsiValue > 50) longScore += 15;
+    else if (rsiValue < 50) shortScore += 15;
 
     if (macdValue.histogram > 0) longScore += 15;
     else if (macdValue.histogram < 0) shortScore += 15;
@@ -196,9 +198,11 @@
     if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
     const score = Math.max(longScore, shortScore);
+    // Use a practical evidence threshold while retaining WAIT for weak or
+    // conflicting markets. A signal is never forced just to avoid WAIT.
     const side =
-      score >= 75 && longScore > shortScore ? "LONG" :
-      score >= 75 && shortScore > longScore ? "SHORT" :
+      score >= 60 && longScore > shortScore ? "LONG" :
+      score >= 60 && shortScore > longScore ? "SHORT" :
       "WAIT";
 
     const risk = atrValue * 1.5;
