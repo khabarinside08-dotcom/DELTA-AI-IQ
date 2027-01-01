@@ -51,21 +51,29 @@ async function load(symbol){
  const gaps={};for(const [tf,x] of [["15m",a15.candles],["1h",a1h.candles],["4h",a4h.candles],["1d",a1d.candles]]){let n=0;for(let i=1;i<x.length;i++)if(x[i].time-x[i-1].time>SEC[tf])n++;gaps[tf]=n;}
  return {symbol,now,c15:a15.candles,c1h:a1h.candles,c4h:a4h.candles,c1d:a1d.candles,oi:hourlyAligned,quality:{lookbackDays:LOOKBACK_DAYS,closed15m:a15.candles.length,closed1h:a1h.candles.length,closed4h:a4h.candles.length,closed1d:a1d.candles.length,oiAlignedHourly:hourlyAligned.length,invalidRows:a15.invalid+a1h.invalid+a4h.invalid+a1d.invalid+ao.invalid,duplicates:a15.duplicates+a1h.duplicates+a4h.duplicates+a1d.duplicates+ao.duplicates,gaps,first15m:new Date(a15.candles[0].time*1000).toISOString(),last15m:new Date(a15.candles.at(-1).time*1000).toISOString()}};
 }
+function upperBound(candles,cutoff){
+ let lo=0,hi=candles.length;
+ while(lo<hi){const mid=(lo+hi)>>1;if(candles[mid].time<=cutoff)lo=mid+1;else hi=mid;}
+ return lo;
+}
 function trendAt(candles,decisionClose,tf){
- const sec=SEC[tf],eligible=candles.filter(x=>x.time+sec<=decisionClose);if(eligible.length<100)return {trend:"UNAVAILABLE",count:eligible.length};
- const x=eligible.slice(-220),v=x.map(z=>z.close),e20=ema(v,20),e50=ema(v,50),e100=ema(v,100),rv=rsi(v),price=v.at(-1);
+ const sec=SEC[tf],count=upperBound(candles,decisionClose-sec);if(count<100)return {trend:"UNAVAILABLE",count};
+ const x=candles.slice(Math.max(0,count-220),count),v=x.map(z=>z.close),e20=ema(v,20),e50=ema(v,50),e100=ema(v,100),rv=rsi(v),price=v.at(-1);
  let trend="NEUTRAL";if(price>e20&&e20>e50&&e50>e100&&rv>=50)trend="BULLISH";else if(price<e20&&e20<e50&&e50<e100&&rv<=50)trend="BEARISH";
- return {trend,price,ema20:e20,ema50:e50,ema100:e100,rsi:rv,count:eligible.length,time:x.at(-1).time};
+ return {trend,price,ema20:e20,ema50:e50,ema100:e100,rsi:rv,count,time:x.at(-1).time};
 }
 function oiAt(rows,decisionClose){
- const x=rows.filter(z=>z.time+SEC["1h"]<=decisionClose);if(!x.length)return {bias:"UNAVAILABLE"};
- const last=x.at(-1),prev=x.find(z=>z.time===last.time-4*SEC["1h"]);if(!prev)return {bias:"UNAVAILABLE"};
+ const count=upperBound(rows,decisionClose-SEC["1h"]);if(!count)return {bias:"UNAVAILABLE"};
+ const last=rows[count-1],prevTime=last.time-4*SEC["1h"];
+ let lo=0,hi=count;
+ while(lo<hi){const mid=(lo+hi)>>1;if(rows[mid].time<prevTime)lo=mid+1;else hi=mid;}
+ const prev=rows[lo];if(!prev||prev.time!==prevTime)return {bias:"UNAVAILABLE"};
  const pc=(last.price-prev.price)/Math.abs(prev.price)*100,oc=(last.oi-prev.oi)/Math.abs(prev.oi)*100;
  let bias="NEUTRAL";if(pc>0&&oc>0)bias="BULLISH";else if(pc<0&&oc>0)bias="BEARISH";
  return {bias,priceChangePct:pc,oiChangePct:oc,time:last.time,alignedHours:5};
 }
 function pivots(c,i){
- const hs=[],ls=[];for(let k=2;k<=i-2;k++){const x=c[k];
+ const hs=[],ls=[],start=Math.max(2,i-300);for(let k=start;k<=i-2;k++){const x=c[k];
   if(x.high>c[k-1].high&&x.high>c[k-2].high&&x.high>=c[k+1].high&&x.high>=c[k+2].high)hs.push({index:k,price:x.high});
   if(x.low<c[k-1].low&&x.low<c[k-2].low&&x.low<=c[k+1].low&&x.low<=c[k+2].low)ls.push({index:k,price:x.low});
  }
