@@ -1,0 +1,126 @@
+/* DELTA AI IQ — Historical Hybrid Backtest v1
+ * Causal multi-timeframe alignment: only higher-timeframe bars closed by the 15m decision close.
+ * OI is exact-timestamp aligned to closed hourly price candles; funding excluded until units verified.
+ * BTCUSD-only contract sizing; no live signal/order path is touched.
+ */
+(function(){
+"use strict";
+const API="https://api.india.delta.exchange/v2";
+const SEC={ "15m":900,"1h":3600,"4h":14400,"1d":86400 };
+const MAX15=2000, WARMUP=120, MAX_HOLD=32, RISK_PCT=1;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function ema(values,p){if(values.length<p)return NaN;let x=avg(values.slice(0,p)),k=2/(p+1);for(let i=p;i<values.length;i++)x=values[i]*k+ x*(1-k);return x;}
+function rsi(values,p=14){if(values.length<=p)return NaN;let g=0,l=0;for(let i=1;i<=p;i++){let d=values[i]-values[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=p;l/=p;for(let i=p+1;i<values.length;i++){let d=values[i]-values[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;}return l===0?(g===0?50:100):100-100/(1+g/l);}
+function atr(c,p=14){if(c.length<=p)return NaN;let tr=[];for(let i=1;i<c.length;i++){let x=c[i],q=c[i-1];tr.push(Math.max(x.high-x.low,Math.abs(x.high-q.close),Math.abs(x.low-q.close)));}return avg(tr.slice(-p));}
+function normalize(rows,tf,now){
+ const sec=SEC[tf],boundary=Math.floor(now/sec)*sec,map=new Map();let invalid=0,duplicates=0;
+ for(const x of rows||[]){const c={time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close),volume:Number(x.volume)||0};
+  if(!Number.isFinite(c.time)||![c.open,c.high,c.low,c.close].every(Number.isFinite)||c.close<=0||c.high<Math.max(c.open,c.close,c.low)||c.low>Math.min(c.open,c.close,c.high)){invalid++;continue;}
+  if(c.time+sec>boundary)continue;if(map.has(c.time))duplicates++;map.set(c.time,c);
+ }
+ return {candles:[...map.values()].sort((a,b)=>a.time-b.time),invalid,duplicates};
+}
+async function fetchRows(symbol,tf,start,end){
+ const u=new URL(API+"/history/candles");Object.entries({resolution:tf,symbol,start,end}).forEach(([k,v])=>u.searchParams.set(k,String(v)));
+ const r=await fetch(u.toString(),{cache:"no-store"});if(!r.ok)throw Error(tf+" "+symbol+" API HTTP "+r.status);
+ const j=await r.json();if(!j||j.success!==true||!Array.isArray(j.result))throw Error("Invalid "+tf+" response for "+symbol);return j.result;
+}
+async function fetchProduct(symbol){
+ const r=await fetch(API+"/products/"+encodeURIComponent(symbol),{cache:"no-store"});if(!r.ok)throw Error("Product API HTTP "+r.status);
+ const j=await r.json();if(!j.success||!j.result||j.result.symbol!==symbol)throw Error("Contract specification unavailable");
+ const p=j.result;return {symbol:p.symbol,description:p.description||"",contractType:p.contract_type,notionalType:p.notional_type,contractValue:Number(p.contract_value),contractUnitCurrency:p.contract_unit_currency,quotingAsset:p.quoting_asset?.symbol,settlingAsset:p.settling_asset?.symbol,isQuanto:!!p.is_quanto,tickSize:Number(p.tick_size),takerCommissionRate:Number(p.taker_commission_rate),positionSizeLimit:Number(p.position_size_limit),positionNotionalLimit:Number(p.position_notional_limit),state:p.state,tradingStatus:p.trading_status};
+}
+async function load(symbol){
+ const now=Math.floor(Date.now()/1000),end=now,start15=end-SEC["15m"]*MAX15,startLong=end-SEC["1d"]*260,startHourly=end-SEC["1h"]*2000;
+ const [p15,p1h,p4h,p1d,oi]=await Promise.all([
+  fetchRows(symbol,"15m",start15,end),fetchRows(symbol,"1h",startLong,end),fetchRows(symbol,"4h",startLong,end),fetchRows(symbol,"1d",startLong,end),fetchRows("OI:"+symbol,"1h",startHourly,end)
+ ]);
+ const a15=normalize(p15,"15m",now),a1h=normalize(p1h,"1h",now),a4h=normalize(p4h,"4h",now),a1d=normalize(p1d,"1d",now),ao=normalize(oi,"1h",now);
+ if(a15.candles.length<300)throw Error("15m closed history insufficient: "+a15.candles.length);
+ for(const [tf,x] of [["1h",a1h],["4h",a4h],["1d",a1d]])if(x.candles.length<100)throw Error(tf+" closed history insufficient: "+x.candles.length+" / 100");
+ if(ao.candles.length<20)throw Error("Aligned OI history insufficient: "+ao.candles.length);
+ const oiMap=new Map(ao.candles.map(x=>[x.time,x.close]));
+ const hourlyAligned=a1h.candles.filter(x=>oiMap.has(x.time)).map(x=>({time:x.time,price:x.close,oi:oiMap.get(x.time)})).filter(x=>x.oi>0);
+ const gaps={};for(const [tf,x] of [["15m",a15.candles],["1h",a1h.candles],["4h",a4h.candles],["1d",a1d.candles]]){let n=0;for(let i=1;i<x.length;i++)if(x[i].time-x[i-1].time>SEC[tf])n++;gaps[tf]=n;}
+ return {symbol,now,c15:a15.candles,c1h:a1h.candles,c4h:a4h.candles,c1d:a1d.candles,oi:hourlyAligned,quality:{closed15m:a15.candles.length,closed1h:a1h.candles.length,closed4h:a4h.candles.length,closed1d:a1d.candles.length,oiAlignedHourly:hourlyAligned.length,invalidRows:a15.invalid+a1h.invalid+a4h.invalid+a1d.invalid+ao.invalid,duplicates:a15.duplicates+a1h.duplicates+a4h.duplicates+a1d.duplicates+ao.duplicates,gaps,first15m:new Date(a15.candles[0].time*1000).toISOString(),last15m:new Date(a15.candles.at(-1).time*1000).toISOString()}};
+}
+function trendAt(candles,decisionClose,tf){
+ const sec=SEC[tf],eligible=candles.filter(x=>x.time+sec<=decisionClose);if(eligible.length<100)return {trend:"UNAVAILABLE",count:eligible.length};
+ const x=eligible.slice(-220),v=x.map(z=>z.close),e20=ema(v,20),e50=ema(v,50),e100=ema(v,100),rv=rsi(v),price=v.at(-1);
+ let trend="NEUTRAL";if(price>e20&&e20>e50&&e50>e100&&rv>=50)trend="BULLISH";else if(price<e20&&e20<e50&&e50<e100&&rv<=50)trend="BEARISH";
+ return {trend,price,ema20:e20,ema50:e50,ema100:e100,rsi:rv,count:eligible.length,time:x.at(-1).time};
+}
+function oiAt(rows,decisionClose){
+ const x=rows.filter(z=>z.time+SEC["1h"]<=decisionClose);if(!x.length)return {bias:"UNAVAILABLE"};
+ const last=x.at(-1),prev=x.find(z=>z.time===last.time-4*SEC["1h"]);if(!prev)return {bias:"UNAVAILABLE"};
+ const pc=(last.price-prev.price)/Math.abs(prev.price)*100,oc=(last.oi-prev.oi)/Math.abs(prev.oi)*100;
+ let bias="NEUTRAL";if(pc>0&&oc>0)bias="BULLISH";else if(pc<0&&oc>0)bias="BEARISH";
+ return {bias,priceChangePct:pc,oiChangePct:oc,time:last.time,alignedHours:5};
+}
+function pivots(c,i){
+ const hs=[],ls=[];for(let k=2;k<=i-2;k++){const x=c[k];
+  if(x.high>c[k-1].high&&x.high>c[k-2].high&&x.high>=c[k+1].high&&x.high>=c[k+2].high)hs.push({index:k,price:x.high});
+  if(x.low<c[k-1].low&&x.low<c[k-2].low&&x.low<=c[k+1].low&&x.low<=c[k+2].low)ls.push({index:k,price:x.low});
+ }
+ return {high:hs.at(-1)||null,low:ls.at(-1)||null};
+}
+function buildSignal(data,i){
+ const c=data.c15,cur=c[i],decisionClose=cur.time+SEC["15m"];
+ const daily=trendAt(data.c1d,decisionClose,"1d"),four=trendAt(data.c4h,decisionClose,"4h"),hour=trendAt(data.c1h,decisionClose,"1h");
+ const oi=oiAt(data.oi,decisionClose),slice=c.slice(0,i+1),v=slice.map(x=>x.close),e20=ema(v.slice(-120),20),e50=ema(v.slice(-120),50),rv=rsi(v.slice(-120)),av=atr(slice.slice(-30));
+ if(![e20,e50,rv,av].every(Number.isFinite)||av<=0)return null;
+ const sw=pivots(c,i),longBreak=!!sw.high&&cur.close>sw.high.price,shortBreak=!!sw.low&&cur.close<sw.low.price;
+ const bullishHTF=[daily,four,hour].every(x=>x.trend==="BULLISH"),bearishHTF=[daily,four,hour].every(x=>x.trend==="BEARISH");
+ const longTrigger=longBreak&&cur.close>cur.open&&cur.close>e20&&e20>e50&&rv>50&&rv<72;
+ const shortTrigger=shortBreak&&cur.close<cur.open&&cur.close<e20&&e20<e50&&rv<50&&rv>28;
+ let side="WAIT",reason="No confirmed 15m structure breakout with aligned filters.";
+ if(bullishHTF&&oi.bias==="BULLISH"&&longTrigger){side="LONG";reason="1D/4H/1H bullish, aligned 4h price/OI expansion and confirmed 15m bullish BOS.";}
+ else if(bearishHTF&&oi.bias==="BEARISH"&&shortTrigger){side="SHORT";reason="1D/4H/1H bearish, aligned 4h price/OI expansion and confirmed 15m bearish BOS.";}
+ return {side,reason,atr:av,rsi:rv,ema20:e20,ema50:e50,sw,oi,daily,four,hour,time:cur.time};
+}
+function makeTrade(c,i,s,product,equity,feePct,slipBps){
+ const entryRaw=c[i+1].open,long=s.side==="LONG",atr=s.atr;
+ const buffer=atr*0.15;
+ let stop=long?s.sw.low?.price-buffer:s.sw.high?.price+buffer;
+ if(!Number.isFinite(stop))return null;
+ const rawRisk=long?entryRaw-stop:stop-entryRaw;
+ if(!(rawRisk>0)||rawRisk>atr*3)return null;
+ const riskBudget=equity*RISK_PCT/100,unitRisk=product.contractValue*rawRisk;
+ let qty=Math.floor(riskBudget/unitRisk);
+ if(product.positionSizeLimit>0)qty=Math.min(qty,Math.floor(product.positionSizeLimit));
+ if(product.positionNotionalLimit>0)qty=Math.min(qty,Math.floor(product.positionNotionalLimit/(product.contractValue*entryRaw)));
+ if(qty<1)return null;
+ const slip=slipBps/10000,entry=long?entryRaw*(1+slip):entryRaw*(1-slip);
+ const risk=long?entry-stop:stop-entry;if(!(risk>0))return null;
+ const target=long?entry+risk*1.5:entry-risk*1.5;
+ const end=Math.min(c.length-1,i+MAX_HOLD);let exit=c[end].close,reason="TIME",exitIndex=end;
+ for(let j=i+1;j<=end;j++){const x=c[j];
+  if(long?x.open<=stop:x.open>=stop){exit=x.open;reason="SL_GAP";exitIndex=j;break;}
+  if(long?x.open>=target:x.open<=target){exit=x.open;reason="TP_GAP";exitIndex=j;break;}
+  if(long?x.low<=stop:x.high>=stop){exit=stop;reason="SL";exitIndex=j;break;}
+  if(long?x.high>=target:x.low<=target){exit=target;reason="TP";exitIndex=j;break;}
+ }
+ const exitFill=long?exit*(1-slip):exit*(1+slip);
+ const gross=qty*product.contractValue*(long?exitFill-entry:entry-exitFill);
+ const entryNotional=qty*product.contractValue*entry,exitNotional=qty*product.contractValue*exitFill;
+ const fees=(entryNotional+exitNotional)*feePct/200,net=gross-fees;
+ return {side:s.side,entry,exit:exitFill,qty,grossPnl:gross,fees,netPnl:net,reason,bars:exitIndex-i,actualRiskPct:qty*unitRisk/equity*100,entryTime:c[i+1].time,signalTime:c[i].time,reasonText:s.reason};
+}
+function stats(rows,start){
+ if(!rows.length)return {trades:0,netPnlUsd:0,totalFeesUsd:0,netReturnPct:0,profitFactor:0,maxDrawdownPct:0};
+ const gp=rows.filter(x=>x.netPnl>0).reduce((a,x)=>a+x.netPnl,0),gl=Math.abs(rows.filter(x=>x.netPnl<0).reduce((a,x)=>a+x.netPnl,0));
+ const grossWin=rows.filter(x=>x.grossPnl>0).reduce((a,x)=>a+x.grossPnl,0),grossLoss=Math.abs(rows.filter(x=>x.grossPnl<0).reduce((a,x)=>a+x.grossPnl,0));
+ let eq=start,peak=start,dd=0;for(const t of rows){eq+=t.netPnl;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak*100);}
+ return {trades:rows.length,wins:rows.filter(x=>x.netPnl>0).length,winRate:+(rows.filter(x=>x.netPnl>0).length/rows.length*100).toFixed(1),grossPnlUsd:+rows.reduce((a,x)=>a+x.grossPnl,0).toFixed(2),netPnlUsd:+rows.reduce((a,x)=>a+x.netPnl,0).toFixed(2),totalFeesUsd:+rows.reduce((a,x)=>a+x.fees,0).toFixed(2),netReturnPct:+((eq/start-1)*100).toFixed(2),profitFactor:gl?+(gp/gl).toFixed(2):"∞",grossProfitFactor:grossLoss?+(grossWin/grossLoss).toFixed(2):"∞",maxDrawdownPct:+dd.toFixed(2),finalEquityUsd:+eq.toFixed(2),longs:rows.filter(x=>x.side==="LONG").length,shorts:rows.filter(x=>x.side==="SHORT").length,stopExits:rows.filter(x=>x.reason.startsWith("SL")).length,targetExits:rows.filter(x=>x.reason.startsWith("TP")).length,timeExits:rows.filter(x=>x.reason==="TIME").length,avgRiskPct:+avg(rows.map(x=>x.actualRiskPct)).toFixed(3)};
+}
+function run(data,product,opts){
+ if(data.symbol!=="BTCUSD")throw Error("Hybrid Backtest v1 is currently restricted to BTCUSD; other contract specifications must be validated separately.");
+ if(product.notionalType!=="vanilla"||product.isQuanto||product.contractUnitCurrency!=="BTC"||product.quotingAsset!=="USD"||product.settlingAsset!=="USD")throw Error("Unsupported contract specification for this BTCUSD sizing model.");
+ const c=data.c15,split=Math.floor(c.length*0.7),fee=opts.feePct,slip=opts.slippageBps,start=opts.startCapital;
+ function simulateRange(from,to){let rows=[],equity=start,unfillable=0,next= Math.max(WARMUP,from);for(let i=next;i<to-MAX_HOLD-1;i++){if(i<next)continue;const s=buildSignal(data,i);if(!s||s.side==="WAIT")continue;const t=makeTrade(c,i,s,product,equity,fee,slip);if(!t){unfillable++;continue;}rows.push({...t,equityBefore:equity});equity=Math.max(1,equity+t.netPnl);next=i+t.bars;}return {rows,unfillable};}
+ const all=simulateRange(WARMUP,c.length),train=simulateRange(WARMUP,split),test=simulateRange(split,c.length);
+ return {symbol:data.symbol,closedCandles:c.length,splitIndex:split,splitTime:new Date(c[split].time*1000).toISOString(),full:stats(all.rows,start),inSample:stats(train.rows,start),outOfSample:stats(test.rows,start),unfillable:{full:all.unfillable,inSample:train.unfillable,outOfSample:test.unfillable},dataQuality:data.quality,settings:{startCapitalUsd:start,riskPerTradePct:RISK_PCT,roundTripFeePct:fee,slippageBpsPerSide:slip,entry:"Next 15m candle open",stop:"Last confirmed 15m swing ± 0.15 ATR; reject if risk > 3 ATR",target:"1.5R",maxHoldCandles:MAX_HOLD,position:"One trade at a time",higherTimeframe:"Only fully closed 1D/4H/1H candles as of each 15m signal close",oi:"Exact timestamp aligned closed 1H price/OI; compare 4 hours",funding:"Excluded: units/semantics not yet verified",structure:"Confirmed 2-left/2-right pivots; BOS required",split:"Chronological 70% in-sample / 30% out-of-sample; each segment starts with same starting equity"}};
+}
+window.DeltaHybridBacktest={fetchProduct,load,run};
+})();
