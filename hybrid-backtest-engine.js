@@ -10,6 +10,12 @@ const SEC={ "15m":900,"1h":3600,"4h":14400,"1d":86400 };
 const LOOKBACK_DAYS=365, CHUNK_BARS=1800, WARMUP=120, MAX_HOLD=32, RISK_PCT=1;
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function roundToTick(price,tick,mode){
+ if(!(tick>0)||!Number.isFinite(price))return price;
+ const units=price/tick,eps=1e-10;
+ const n=mode==="ceil"?Math.ceil(units-eps):mode==="floor"?Math.floor(units+eps):Math.round(units);
+ return +(n*tick).toFixed(Math.min(12,Math.max(0,Math.ceil(-Math.log10(tick))+2)));
+}
 function ema(values,p){if(values.length<p)return NaN;let x=avg(values.slice(0,p)),k=2/(p+1);for(let i=p;i<values.length;i++)x=values[i]*k+ x*(1-k);return x;}
 function rsi(values,p=14){if(values.length<=p)return NaN;let g=0,l=0;for(let i=1;i<=p;i++){let d=values[i]-values[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=p;l/=p;for(let i=p+1;i<values.length;i++){let d=values[i]-values[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;}return l===0?(g===0?50:100):100-100/(1+g/l);}
 function atr(c,p=14){if(c.length<=p)return NaN;let tr=[];for(let i=1;i<c.length;i++){let x=c[i],q=c[i-1];tr.push(Math.max(x.high-x.low,Math.abs(x.high-q.close),Math.abs(x.low-q.close)));}return avg(tr.slice(-p));}
@@ -84,7 +90,10 @@ function buildSignal(data,i){
  const daily=trendAt(data.c1d,decisionClose,"1d"),four=trendAt(data.c4h,decisionClose,"4h"),hour=trendAt(data.c1h,decisionClose,"1h");
  const oi=oiAt(data.oi,decisionClose),slice=c.slice(0,i+1),v=slice.map(x=>x.close),e20=ema(v.slice(-120),20),e50=ema(v.slice(-120),50),rv=rsi(v.slice(-120)),av=atr(slice.slice(-30));
  if(![e20,e50,rv,av].every(Number.isFinite)||av<=0)return null;
- const sw=pivots(c,i),longBreak=!!sw.high&&cur.close>sw.high.price,shortBreak=!!sw.low&&cur.close<sw.low.price;
+ const sw=pivots(c,i),prev=c[i-1];
+ // Require a fresh close-through of the latest confirmed swing; do not reuse an old breakout.
+ const longBreak=!!sw.high&&prev.close<=sw.high.price&&cur.close>sw.high.price;
+ const shortBreak=!!sw.low&&prev.close>=sw.low.price&&cur.close<sw.low.price;
  const bullishHTF=[daily,four,hour].every(x=>x.trend==="BULLISH"),bearishHTF=[daily,four,hour].every(x=>x.trend==="BEARISH");
  const longTrigger=longBreak&&cur.close>cur.open&&cur.close>e20&&e20>e50&&rv>50&&rv<72;
  const shortTrigger=shortBreak&&cur.close<cur.open&&cur.close<e20&&e20<e50&&rv<50&&rv>28;
@@ -99,6 +108,8 @@ function makeTrade(c,i,s,product,equity,feePct,slipBps,rangeEnd){
  let stop=long?s.sw.low?.price-buffer:s.sw.high?.price+buffer;
  if(!Number.isFinite(stop))return null;
  const slip=slipBps/10000,entry=long?entryRaw*(1+slip):entryRaw*(1-slip);
+ // Round protective levels away from the market before sizing risk.
+ stop=roundToTick(stop,product.tickSize,long?"floor":"ceil");
  const rawRisk=long?entry-stop:stop-entry;
  if(!(rawRisk>0)||rawRisk>atr*3)return null;
  const riskBudget=equity*RISK_PCT/100,unitRisk=product.contractValue*rawRisk;
@@ -107,7 +118,8 @@ function makeTrade(c,i,s,product,equity,feePct,slipBps,rangeEnd){
  if(product.positionNotionalLimit>0)qty=Math.min(qty,Math.floor(product.positionNotionalLimit/(product.contractValue*entryRaw)));
  if(qty<1)return null;
  const risk=long?entry-stop:stop-entry;if(!(risk>0))return null;
- const target=long?entry+risk*1.5:entry-risk*1.5;
+ // Round target outward to the next valid exchange tick.
+ const target=roundToTick(long?entry+risk*1.5:entry-risk*1.5,product.tickSize,long?"ceil":"floor");
  const end=Math.min(c.length-1,rangeEnd-1,i+MAX_HOLD);let exit=c[end].close,reason="TIME",exitIndex=end;
  for(let j=i+1;j<=end;j++){const x=c[j];
   if(long?x.open<=stop:x.open>=stop){exit=x.open;reason="SL_GAP";exitIndex=j;break;}
@@ -166,7 +178,7 @@ async function runMulti(symbols,opts,onProgress){
    if(onProgress)onProgress({stage:"Checking "+symbol+" ("+(n+1)+"/"+symbols.length+")",percent:0});
    const product=await fetchProduct(symbol);
    const base=symbol.endsWith("USD")?symbol.slice(0,-3):"";
-   if(product.contractType!=="perpetual_futures"||product.state!=="live"||product.notionalType!=="vanilla"||product.isQuanto||!base||product.contractUnitCurrency!==base||product.quotingAsset!=="USD"||product.settlingAsset!=="USD"||!(product.contractValue>0)||!(product.tickSize>0)){skipped.push({symbol,reason:"Unsupported or unverified linear USD-settled perpetual contract specification."});continue;}
+   if(product.contractType!=="perpetual_futures"||product.state!=="live"||product.tradingStatus!=="operational"||product.notionalType!=="vanilla"||product.isQuanto||!base||product.contractUnitCurrency!==base||product.quotingAsset!=="USD"||product.settlingAsset!=="USD"||!(product.contractValue>0)||!(product.tickSize>0)){skipped.push({symbol,reason:"Unsupported or unverified linear USD-settled perpetual contract specification."});continue;}
    if(onProgress)onProgress({stage:"Loading "+symbol+" 365-day candles and OI",percent:0});
    const data=await load(symbol);
    const r=await run(data,product,opts,p=>{if(onProgress)onProgress({stage:symbol+" — "+p.stage,percent:p.percent});});
