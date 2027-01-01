@@ -129,8 +129,8 @@ function stats(rows,start){
  return {trades:rows.length,wins:rows.filter(x=>x.netPnl>0).length,winRate:+(rows.filter(x=>x.netPnl>0).length/rows.length*100).toFixed(1),grossPnlUsd:+rows.reduce((a,x)=>a+x.grossPnl,0).toFixed(2),netPnlUsd:+rows.reduce((a,x)=>a+x.netPnl,0).toFixed(2),totalFeesUsd:+rows.reduce((a,x)=>a+x.fees,0).toFixed(2),netReturnPct:+((eq/start-1)*100).toFixed(2),profitFactor:gl?+(gp/gl).toFixed(2):"∞",grossProfitFactor:grossLoss?+(grossWin/grossLoss).toFixed(2):"∞",maxDrawdownPct:+dd.toFixed(2),finalEquityUsd:+eq.toFixed(2),longs:rows.filter(x=>x.side==="LONG").length,shorts:rows.filter(x=>x.side==="SHORT").length,stopExits:rows.filter(x=>x.reason.startsWith("SL")).length,targetExits:rows.filter(x=>x.reason.startsWith("TP")).length,timeExits:rows.filter(x=>x.reason==="TIME").length,avgRiskPct:+avg(rows.map(x=>x.actualRiskPct)).toFixed(3)};
 }
 async function run(data,product,opts,onProgress){
- if(data.symbol!=="BTCUSD")throw Error("Hybrid Backtest v1 is currently restricted to BTCUSD; other contract specifications must be validated separately.");
- if(product.notionalType!=="vanilla"||product.isQuanto||product.contractUnitCurrency!=="BTC"||product.quotingAsset!=="USD"||product.settlingAsset!=="USD")throw Error("Unsupported contract specification for this BTCUSD sizing model.");
+ const base=data.symbol.endsWith("USD")?data.symbol.slice(0,-3):"";
+ if(product.contractType!=="perpetual_futures"||product.notionalType!=="vanilla"||product.isQuanto||!base||product.contractUnitCurrency!==base||product.quotingAsset!=="USD"||product.settlingAsset!=="USD"||!(product.contractValue>0)||!(product.tickSize>0))throw Error("Unsupported or unverified linear USD-settled perpetual contract specification for "+data.symbol+". This coin was skipped to avoid incorrect contract sizing.");
  const c=data.c15,split=Math.floor(c.length*0.7),fee=opts.feePct,slip=opts.slippageBps,start=opts.startCapital;
  async function simulateRange(from,to,feeRate=fee,slippage=slip,stage="simulation"){let rows=[],equity=start,rejected=0,next=Math.max(WARMUP,from),total=Math.max(1,to-next);
   const diag={barsEvaluated:0,bullishHTF:0,bearishHTF:0,oiBullish:0,oiBearish:0,long15mTrigger:0,short15mTrigger:0,longCandidates:0,shortCandidates:0,wait:0};
@@ -158,5 +158,22 @@ async function run(data,product,opts,onProgress){
  const tradeAudit={chronological:chronological.every((t,i)=>i===0||t.entryTime>=chronological[i-1].entryTime),overlappingPositions:overlapCount,onePositionAtATime:overlapCount===0,minimumContracts:(all.rows.length?Math.min(...all.rows.map(t=>t.qty)):0),maximumContracts:Math.max(...all.rows.map(t=>t.qty),0),averageActualRiskPct:+avg(all.rows.map(t=>t.actualRiskPct)).toFixed(3)};
  return {symbol:data.symbol,closedCandles:c.length,splitIndex:split,splitTime:new Date(c[split].time*1000).toISOString(),full:stats(all.rows,start),inSample:stats(train.rows,start),outOfSample:stats(test.rows,start),directional,costScenarios,tradeAudit,rejectedSetups:{full:all.rejected,inSample:train.rejected,outOfSample:test.rejected},diagnostics:{full:all.diagnostics,inSample:train.diagnostics,outOfSample:test.diagnostics},tradeLog:all.rows.map(t=>({side:t.side,signalTime:new Date(t.signalTime*1000).toISOString(),entryTime:new Date(t.entryTime*1000).toISOString(),exitTime:new Date(t.exitTime*1000).toISOString(),entry:+t.entry.toFixed(2),exit:+t.exit.toFixed(2),contracts:t.qty,grossPnl:+t.grossPnl.toFixed(2),fees:+t.fees.toFixed(2),netPnl:+t.netPnl.toFixed(2),exitReason:t.reason,barsHeld:t.bars,reason:t.reasonText})),dataQuality:data.quality,quality:data.quality,settings:{startCapitalUsd:start,riskPerTradePct:RISK_PCT,roundTripFeePct:fee,slippageBpsPerSide:slip,entry:"Next 15m candle open",stop:"Last confirmed 15m swing ± 0.15 ATR; reject if risk > 3 ATR",target:"1.5R",maxHoldCandles:MAX_HOLD,position:"One trade at a time",higherTimeframe:"Only fully closed 1D/4H/1H candles as of each 15m signal close",oi:"Exact timestamp aligned closed 1H price/OI; compare 4 hours",funding:"Excluded: units/semantics not yet verified",structure:"Confirmed 2-left/2-right pivots; BOS required",history:"365 calendar days requested in chunks of at most 1800 candles per API request",split:"Chronological 70% in-sample / 30% out-of-sample; each segment starts with same starting equity"}};
 }
-window.DeltaHybridBacktest={fetchProduct,load,run};
+async function runMulti(symbols,opts,onProgress){
+ const results=[],skipped=[];
+ for(let n=0;n<symbols.length;n++){
+  const symbol=symbols[n];
+  try{
+   if(onProgress)onProgress({stage:"Checking "+symbol+" ("+(n+1)+"/"+symbols.length+")",percent:0});
+   const product=await fetchProduct(symbol);
+   const base=symbol.endsWith("USD")?symbol.slice(0,-3):"";
+   if(product.contractType!=="perpetual_futures"||product.state!=="live"||product.notionalType!=="vanilla"||product.isQuanto||!base||product.contractUnitCurrency!==base||product.quotingAsset!=="USD"||product.settlingAsset!=="USD"||!(product.contractValue>0)||!(product.tickSize>0)){skipped.push({symbol,reason:"Unsupported or unverified linear USD-settled perpetual contract specification."});continue;}
+   if(onProgress)onProgress({stage:"Loading "+symbol+" 365-day candles and OI",percent:0});
+   const data=await load(symbol);
+   const r=await run(data,product,opts,p=>{if(onProgress)onProgress({stage:symbol+" — "+p.stage,percent:p.percent});});
+   results.push({symbol,product,quality:data.quality,full:r.full,inSample:r.inSample,outOfSample:r.outOfSample,directional:r.directional,costScenarios:r.costScenarios,tradeAudit:r.tradeAudit,rejectedSetups:r.rejectedSetups,diagnostics:r.diagnostics,tradeLog:r.tradeLog,splitTime:r.splitTime,settings:r.settings});
+  }catch(e){skipped.push({symbol,reason:e&&e.message?e.message:String(e)});}
+ }
+ return {testedAt:new Date().toISOString(),symbolsRequested:symbols,results,skipped,summary:{requested:symbols.length,tested:results.length,skipped:skipped.length,positiveOOS:results.filter(x=>x.outOfSample.trades>0&&x.outOfSample.netPnlUsd>0).length,negativeOOS:results.filter(x=>x.outOfSample.trades>0&&x.outOfSample.netPnlUsd<0).length}};
+}
+window.DeltaHybridBacktest={fetchProduct,load,run,runMulti};
 })();
