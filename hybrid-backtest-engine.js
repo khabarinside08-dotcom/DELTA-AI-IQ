@@ -7,7 +7,7 @@
 "use strict";
 const API="https://api.india.delta.exchange/v2";
 const SEC={ "15m":900,"1h":3600,"4h":14400,"1d":86400 };
-const MAX15=2000, WARMUP=120, MAX_HOLD=32, RISK_PCT=1;
+const LOOKBACK_DAYS=180, CHUNK_BARS=1800, WARMUP=120, MAX_HOLD=32, RISK_PCT=1;
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function ema(values,p){if(values.length<p)return NaN;let x=avg(values.slice(0,p)),k=2/(p+1);for(let i=p;i<values.length;i++)x=values[i]*k+ x*(1-k);return x;}
@@ -22,9 +22,15 @@ function normalize(rows,tf,now){
  return {candles:[...map.values()].sort((a,b)=>a.time-b.time),invalid,duplicates};
 }
 async function fetchRows(symbol,tf,start,end){
- const u=new URL(API+"/history/candles");Object.entries({resolution:tf,symbol,start,end}).forEach(([k,v])=>u.searchParams.set(k,String(v)));
- const r=await fetch(u.toString(),{cache:"no-store"});if(!r.ok)throw Error(tf+" "+symbol+" API HTTP "+r.status);
- const j=await r.json();if(!j||j.success!==true||!Array.isArray(j.result))throw Error("Invalid "+tf+" response for "+symbol);return j.result;
+ const step=SEC[tf],chunkSeconds=step*CHUNK_BARS,parts=[];
+ for(let from=start;from<end;from+=chunkSeconds){
+  const to=Math.min(end,from+chunkSeconds),u=new URL(API+"/history/candles");
+  Object.entries({resolution:tf,symbol,start:from,end:to}).forEach(([k,v])=>u.searchParams.set(k,String(v)));
+  const r=await fetch(u.toString(),{cache:"no-store"});if(!r.ok)throw Error(tf+" "+symbol+" API HTTP "+r.status);
+  const j=await r.json();if(!j||j.success!==true||!Array.isArray(j.result))throw Error("Invalid "+tf+" response for "+symbol);
+  parts.push(...j.result);
+ }
+ return parts;
 }
 async function fetchProduct(symbol){
  const r=await fetch(API+"/products/"+encodeURIComponent(symbol),{cache:"no-store"});if(!r.ok)throw Error("Product API HTTP "+r.status);
@@ -32,9 +38,9 @@ async function fetchProduct(symbol){
  const p=j.result;return {symbol:p.symbol,description:p.description||"",contractType:p.contract_type,notionalType:p.notional_type,contractValue:Number(p.contract_value),contractUnitCurrency:p.contract_unit_currency,quotingAsset:p.quoting_asset?.symbol,settlingAsset:p.settling_asset?.symbol,isQuanto:!!p.is_quanto,tickSize:Number(p.tick_size),takerCommissionRate:Number(p.taker_commission_rate),positionSizeLimit:Number(p.position_size_limit),positionNotionalLimit:Number(p.position_notional_limit),state:p.state,tradingStatus:p.trading_status};
 }
 async function load(symbol){
- const now=Math.floor(Date.now()/1000),end=now,start15=end-SEC["15m"]*MAX15,startLong=end-SEC["1d"]*260,startHourly=end-SEC["1h"]*2000;
+ const now=Math.floor(Date.now()/1000),end=now,start=end-LOOKBACK_DAYS*86400;
  const [p15,p1h,p4h,p1d,oi]=await Promise.all([
-  fetchRows(symbol,"15m",start15,end),fetchRows(symbol,"1h",startLong,end),fetchRows(symbol,"4h",startLong,end),fetchRows(symbol,"1d",startLong,end),fetchRows("OI:"+symbol,"1h",startHourly,end)
+  fetchRows(symbol,"15m",start,end),fetchRows(symbol,"1h",start,end),fetchRows(symbol,"4h",start,end),fetchRows(symbol,"1d",start,end),fetchRows("OI:"+symbol,"1h",start,end)
  ]);
  const a15=normalize(p15,"15m",now),a1h=normalize(p1h,"1h",now),a4h=normalize(p4h,"4h",now),a1d=normalize(p1d,"1d",now),ao=normalize(oi,"1h",now);
  if(a15.candles.length<300)throw Error("15m closed history insufficient: "+a15.candles.length);
@@ -43,7 +49,7 @@ async function load(symbol){
  const oiMap=new Map(ao.candles.map(x=>[x.time,x.close]));
  const hourlyAligned=a1h.candles.filter(x=>oiMap.has(x.time)).map(x=>({time:x.time,price:x.close,oi:oiMap.get(x.time)})).filter(x=>x.oi>0);
  const gaps={};for(const [tf,x] of [["15m",a15.candles],["1h",a1h.candles],["4h",a4h.candles],["1d",a1d.candles]]){let n=0;for(let i=1;i<x.length;i++)if(x[i].time-x[i-1].time>SEC[tf])n++;gaps[tf]=n;}
- return {symbol,now,c15:a15.candles,c1h:a1h.candles,c4h:a4h.candles,c1d:a1d.candles,oi:hourlyAligned,quality:{closed15m:a15.candles.length,closed1h:a1h.candles.length,closed4h:a4h.candles.length,closed1d:a1d.candles.length,oiAlignedHourly:hourlyAligned.length,invalidRows:a15.invalid+a1h.invalid+a4h.invalid+a1d.invalid+ao.invalid,duplicates:a15.duplicates+a1h.duplicates+a4h.duplicates+a1d.duplicates+ao.duplicates,gaps,first15m:new Date(a15.candles[0].time*1000).toISOString(),last15m:new Date(a15.candles.at(-1).time*1000).toISOString()}};
+ return {symbol,now,c15:a15.candles,c1h:a1h.candles,c4h:a4h.candles,c1d:a1d.candles,oi:hourlyAligned,quality:{lookbackDays:LOOKBACK_DAYS,closed15m:a15.candles.length,closed1h:a1h.candles.length,closed4h:a4h.candles.length,closed1d:a1d.candles.length,oiAlignedHourly:hourlyAligned.length,invalidRows:a15.invalid+a1h.invalid+a4h.invalid+a1d.invalid+ao.invalid,duplicates:a15.duplicates+a1h.duplicates+a4h.duplicates+a1d.duplicates+ao.duplicates,gaps,first15m:new Date(a15.candles[0].time*1000).toISOString(),last15m:new Date(a15.candles.at(-1).time*1000).toISOString()}};
 }
 function trendAt(candles,decisionClose,tf){
  const sec=SEC[tf],eligible=candles.filter(x=>x.time+sec<=decisionClose);if(eligible.length<100)return {trend:"UNAVAILABLE",count:eligible.length};
@@ -120,7 +126,7 @@ function run(data,product,opts){
  const c=data.c15,split=Math.floor(c.length*0.7),fee=opts.feePct,slip=opts.slippageBps,start=opts.startCapital;
  function simulateRange(from,to){let rows=[],equity=start,unfillable=0,next= Math.max(WARMUP,from);for(let i=next;i<to-MAX_HOLD-1;i++){if(i<next)continue;const s=buildSignal(data,i);if(!s||s.side==="WAIT")continue;const t=makeTrade(c,i,s,product,equity,fee,slip);if(!t){unfillable++;continue;}rows.push({...t,equityBefore:equity});equity=Math.max(1,equity+t.netPnl);next=i+t.bars;}return {rows,unfillable};}
  const all=simulateRange(WARMUP,c.length),train=simulateRange(WARMUP,split),test=simulateRange(split,c.length);
- return {symbol:data.symbol,closedCandles:c.length,splitIndex:split,splitTime:new Date(c[split].time*1000).toISOString(),full:stats(all.rows,start),inSample:stats(train.rows,start),outOfSample:stats(test.rows,start),unfillable:{full:all.unfillable,inSample:train.unfillable,outOfSample:test.unfillable},dataQuality:data.quality,settings:{startCapitalUsd:start,riskPerTradePct:RISK_PCT,roundTripFeePct:fee,slippageBpsPerSide:slip,entry:"Next 15m candle open",stop:"Last confirmed 15m swing ± 0.15 ATR; reject if risk > 3 ATR",target:"1.5R",maxHoldCandles:MAX_HOLD,position:"One trade at a time",higherTimeframe:"Only fully closed 1D/4H/1H candles as of each 15m signal close",oi:"Exact timestamp aligned closed 1H price/OI; compare 4 hours",funding:"Excluded: units/semantics not yet verified",structure:"Confirmed 2-left/2-right pivots; BOS required",split:"Chronological 70% in-sample / 30% out-of-sample; each segment starts with same starting equity"}};
+ return {symbol:data.symbol,closedCandles:c.length,splitIndex:split,splitTime:new Date(c[split].time*1000).toISOString(),full:stats(all.rows,start),inSample:stats(train.rows,start),outOfSample:stats(test.rows,start),rejectedSetups:{full:all.unfillable,inSample:train.unfillable,outOfSample:test.unfillable},dataQuality:data.quality,settings:{startCapitalUsd:start,riskPerTradePct:RISK_PCT,roundTripFeePct:fee,slippageBpsPerSide:slip,entry:"Next 15m candle open",stop:"Last confirmed 15m swing ± 0.15 ATR; reject if risk > 3 ATR",target:"1.5R",maxHoldCandles:MAX_HOLD,position:"One trade at a time",higherTimeframe:"Only fully closed 1D/4H/1H candles as of each 15m signal close",oi:"Exact timestamp aligned closed 1H price/OI; compare 4 hours",funding:"Excluded: units/semantics not yet verified",structure:"Confirmed 2-left/2-right pivots; BOS required",history:"180 calendar days requested in chunks of at most 1800 candles per API request",split:"Chronological 70% in-sample / 30% out-of-sample; each segment starts with same starting equity"}};
 }
 window.DeltaHybridBacktest={fetchProduct,load,run};
 })();
