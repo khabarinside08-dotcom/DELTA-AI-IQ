@@ -1,0 +1,29 @@
+name: Adaptive Market Intelligence Unit Tests
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/adaptive-market-intelligence.js"
+      - "scripts/tests/adaptive-market-intelligence.test.js"
+      - "scripts/adaptive-event-features.js"
+      - "scripts/delta-public-market-feed.js"
+      - "scripts/tests/adaptive-event-features.test.js"
+      - "scripts/tests/delta-public-market-feed.test.js"
+      - ".github/workflows/adaptive-market-intelligence.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run deterministic unit tests
+        working-directory: scripts
+        run: node tests/adaptive-market-intelligence.test.js && node tests/adaptive-event-features.test.js && node tests/delta-public-market-feed.test.js

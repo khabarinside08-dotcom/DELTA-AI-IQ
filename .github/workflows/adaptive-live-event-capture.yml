@@ -1,0 +1,49 @@
+name: Adaptive Live Event Capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      capture_seconds:
+        description: "Live public market-data capture duration (60–300 seconds)"
+        required: false
+        default: "300"
+  push:
+    branches:
+      - feature/timeframe-independent-engine
+    paths:
+      - "scripts/adaptive-live-event-capture.js"
+      - "scripts/delta-public-market-feed.js"
+      - "scripts/adaptive-event-features.js"
+      - "scripts/adaptive-market-intelligence.js"
+      - ".github/workflows/adaptive-live-event-capture.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adaptive-live-event-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install WebSocket client
+        run: npm install --no-save ws
+      - name: Capture live Delta market events (read-only)
+        env:
+          CAPTURE_SECONDS: ${{ github.event.inputs.capture_seconds || '300' }}
+        run: node scripts/adaptive-live-event-capture.js
+      - name: Upload raw event capture and shadow decisions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-live-event-capture
+          path: artifacts/adaptive-live-event-capture.json
+          if-no-files-found: warn
+          retention-days: 14
