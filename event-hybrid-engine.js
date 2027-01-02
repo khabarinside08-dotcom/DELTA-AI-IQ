@@ -28,7 +28,7 @@ function extractTicker(x){
  const price=num(t.mark_price)||num(t.close)||num(t.last_price)||num(t.price);
  const oi=num(t.open_interest)||num(t.oi);
  if(!(price>0)||!(oi>0))throw Error("Ticker price/OI missing");
- return {price,oi,volume:num(t.turnover_usd)||num(t.turnover)||num(t.volume)||0};
+ return {price,oi,volume:num(t.turnover_usd)||num(t.turnover)||num(t.volume)||0,fundingRate:num(t.funding_rate)};
 }
 function ker(values){
  if(values.length<12)return null;
@@ -41,7 +41,9 @@ function tradeStats(trades){
  let buy=0,sell=0,high=-Infinity,low=Infinity,first=null,last=null;
  for(const t of trades){
   const p=num(t.price),s=num(t.size);
-  const side=String(t.side||"").toLowerCase();
+  const rawSide=String(t.side||t.taker_side||"").toLowerCase();
+  const buyerRole=String(t.buyer_role||t.r||"").toLowerCase();
+  const side=(rawSide==="buy"||rawSide==="sell")?rawSide:(buyerRole==="t"?"buy":buyerRole==="m"?"sell":"");
   if(!(p>0)||!(s>=0)||!["buy","sell"].includes(side))return {ready:false,cvd:null,deltaRatio:null,count:trades.length};
   if(first===null)first=p;last=p;high=Math.max(high,p);low=Math.min(low,p);
   if(side==="buy")buy+=s;else sell+=s;
@@ -126,18 +128,18 @@ function decide(input){
  const natrValid=vol!==null&&vol>0.01&&vol<8;
  const aligned=direction!=="WAIT"&&direction===cvdSide&&direction===bookSide&&direction===oiSide;
  const candidate=!!(k>=0.30&&natrValid&&flow.ready&&oi.ready&&depth&&aligned);
- const approved=!!(candidate&&ev.ready&&ev.evR>0);
+ const approved=!!(candidate&&(!ev.ready||ev.evR>0));
  const side=approved?direction:"WAIT";
  const risk=ticker.price*(vol||0)/100*1.5;
  return {
   symbol:input.symbol,side,entry:ticker.price,
   stopLoss:approved?(side==="LONG"?ticker.price-risk:ticker.price+risk):null,
   target:approved?(side==="LONG"?ticker.price+risk*1.5:ticker.price-risk*1.5):null,
-  metrics:{ker:k,natrPct:vol,cvd:flow.cvd,cvdRatio:flow.deltaRatio,tradeCount:flow.count,
+  metrics:{ker:k,natrPct:vol,cvd:flow.cvd,cvdRatio:flow.deltaRatio,tradeCount:flow.count,fundingRate:ticker.fundingRate,fundingUnit:"unverified — informational only",
    orderBookImbalance:depth?.ratio??null,priceOiBias:oi.bias,priceChangePct:oi.priceChangePct??null,
    oiChangePct:oi.oiChangePct??null,expectedValueR:ev.evR,evSample:ev.count},
   candidateSide:candidate?direction:"WAIT",
-  reasons:approved?["New event-based conditions aligned; signal only, no execution."]:reasons.concat([
+  reasons:approved?(ev.ready?["New event-based conditions aligned; positive paper expectancy confirmed."]:["Initial paper-validation signal: structural event conditions aligned; expectancy sample is still building."]):reasons.concat([
    !aligned?"KER direction, CVD, order book and OI are not fully aligned":""
   ]).filter(Boolean),
   dataReady:{ker:k!==null,natr:vol!==null,cvd:flow.ready,priceOi:oi.ready,orderBook:!!depth,ev:ev.ready},
