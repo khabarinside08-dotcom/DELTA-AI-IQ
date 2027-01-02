@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { scoreSnapshot, WEIGHTS } = require("./adaptive-market-intelligence");
+const { scoreSnapshot, WEIGHTS } = require("../adaptive-market-intelligence");
 
 const base = {
   observedAtMs: 1000000,
