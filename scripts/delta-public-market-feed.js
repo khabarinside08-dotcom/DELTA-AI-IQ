@@ -72,6 +72,7 @@ class DeltaPublicMarketFeed {
       const channels = ["trades", "ob_l2", "ticker", "funding_rate"].map(name => ({ name, symbols: this.symbols }));
       ws.send(JSON.stringify({ type: "subscribe", payload: { channels } }));
       this.onStatus({ status: "connected", symbols: this.symbols, channels: channels.map(c => c.name) });
+      ws.send(JSON.stringify({ type: "enable_heartbeat" }));
       this._startHeartbeat(ws);
     });
     ws.on("message", raw => {
