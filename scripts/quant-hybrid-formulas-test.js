@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const context={window:{}};vm.runInNewContext(fs.readFileSync("quant-hybrid-formulas.js","utf8"),context);
+const q=context.window.DeltaQuantFeatures;
+assert.equal(q.ker([1,2,3,4],3),1);
+assert.equal(q.ker([1,2,1,2],3),1/3);
+assert.equal(q.ker([1,1,1,1],3),0);
+assert.equal(q.natr(Array.from({length:15},(_,i)=>({high:102,low:98,close:100}))),4);
+assert.equal(q.priceOiDivergence([{price:100,oi:10},{price:110,oi:9}],1).bias,"PRICE_UP_OI_DOWN");
+assert.equal(q.cvdFromTrades([{side:"buy",size:3},{side:"sell",size:1}]).cvd,2);
+assert.equal(q.cvdFromTrades([{side:"unknown",size:1}]).status,"INVALID_TRADE_DATA");
+assert.equal(q.expectedValue(Array(30).fill(1)).ev,1);
+assert.equal(q.expectedValue([1,-1]).status,"PROVISIONAL");
+assert.equal(q.expectedValue([]).status,"INSUFFICIENT_SAMPLE");
+console.log("Quant feature tests passed.");
