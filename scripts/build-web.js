@@ -7,7 +7,8 @@ const requiredAssets = [
   "signals.html",
   "signal-engine.js",
   "oi-funding.js",
-  "event-hybrid-engine.js"
+  "event-hybrid-engine.js",
+  "journal-engine.js"
 ];
 
 for (const file of requiredAssets) {
