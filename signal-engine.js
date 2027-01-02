@@ -8,7 +8,7 @@
   "use strict";
 
   const API = "https://api.india.delta.exchange/v2";
-  const INTERVAL = 15 * 60;
+  const RESOLUTION_SECONDS = { "15m": 15 * 60, "1h": 60 * 60, "6h": 6 * 60 * 60 };
   const CANDLE_COUNT = 200;
 
   function average(values) {
@@ -126,7 +126,7 @@
     };
   }
 
-  function calculate(candles, symbol) {
+  function calculate(candles, symbol, timeframe = "15m") {
     if (!Array.isArray(candles) || candles.length < 100) {
       throw new Error("Insufficient candle history for " + symbol);
     }
@@ -210,7 +210,7 @@
 
     return {
       symbol,
-      timeframe: "15m",
+      timeframe,
       side,
       score: Math.min(100, Math.round(score)),
       bullishScore: Math.min(100, Math.round(longScore)),
@@ -241,12 +241,14 @@
     };
   }
 
-  async function getCandles(symbol) {
+  async function getCandles(symbol, resolution = "15m") {
+    const interval = RESOLUTION_SECONDS[resolution];
+    if (!interval) throw new Error("Unsupported candle resolution: " + resolution);
     const end = Math.floor(Date.now() / 1000);
-    const start = end - INTERVAL * CANDLE_COUNT;
+    const start = end - interval * CANDLE_COUNT;
 
     const url = new URL(API + "/history/candles");
-    url.searchParams.set("resolution", "15m");
+    url.searchParams.set("resolution", resolution);
     url.searchParams.set("symbol", symbol);
     url.searchParams.set("start", String(start));
     url.searchParams.set("end", String(end));
@@ -277,25 +279,59 @@
     ).sort((a, b) => a.time - b.time);
 
     // Only use fully closed 15-minute candles.
-    const closedBefore = Math.floor(Date.now() / 1000 / INTERVAL) * INTERVAL;
-    const closed = candles.filter(c => c.time + INTERVAL <= closedBefore);
+    const closedBefore = Math.floor(Date.now() / 1000 / interval) * interval;
+    const closed = candles.filter(c => c.time + interval <= closedBefore);
 
     if (closed.length < 100) {
-      throw new Error("Not enough closed 15m candles for " + symbol);
+      throw new Error("Not enough closed " + resolution + " candles for " + symbol);
     }
 
     return closed;
   }
 
   async function getSignal(symbol) {
-    const candles = await getCandles(symbol);
-    return calculate(candles, symbol);
+    const candles = await getCandles(symbol, "15m");
+    return calculate(candles, symbol, "15m");
+  }
+
+  // 15m remains the entry trigger. 1h checks the intermediate trend and 6h
+  // observes the broader trend. All three use fully closed Delta candles and
+  // the same established indicator calculation; no old shadow engine is used.
+  async function getMultiTimeframeSignal(symbol) {
+    const resolutions = ["15m", "1h", "6h"];
+    const checks = await Promise.allSettled(resolutions.map(async resolution =>
+      calculate(await getCandles(symbol, resolution), symbol, resolution)
+    ));
+    if (checks[0].status === "rejected") throw checks[0].reason;
+    const signal = checks[0].value;
+    const oneHour = checks[1].status === "fulfilled"
+      ? { ...checks[1].value, status: "READY" }
+      : { timeframe: "1h", side: "UNAVAILABLE", status: "UNAVAILABLE", error: String(checks[1].reason?.message || checks[1].reason) };
+    const sixHour = checks[2].status === "fulfilled"
+      ? { ...checks[2].value, status: "READY" }
+      : { timeframe: "6h", side: "UNAVAILABLE", status: "UNAVAILABLE", error: String(checks[2].reason?.message || checks[2].reason) };
+
+    let finalSide = "WAIT";
+    let reason = "1H or 6H confirmation is unavailable; fail-safe WAIT.";
+    if (oneHour.status === "READY" && sixHour.status === "READY") {
+      if (signal.side === "LONG" && oneHour.side === "LONG" && sixHour.side === "LONG") {
+        finalSide = "LONG";
+        reason = "6H bullish observation + 1H bullish check + 15m LONG trigger aligned.";
+      } else if (signal.side === "SHORT" && oneHour.side === "SHORT" && sixHour.side === "SHORT") {
+        finalSide = "SHORT";
+        reason = "6H bearish observation + 1H bearish check + 15m SHORT trigger aligned.";
+      } else {
+        reason = "6H observation, 1H check and 15m trigger are not fully aligned; WAIT.";
+      }
+    }
+    return { symbol, signal, oneHour, sixHour, finalSide, reason, updatedAt: Date.now() };
   }
 
   window.DeltaSignalEngine = {
     getCandles,
     calculate,
-    getSignal
+    getSignal,
+    getMultiTimeframeSignal
   };
 })();
 
