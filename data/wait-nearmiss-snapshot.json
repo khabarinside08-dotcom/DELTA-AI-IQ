@@ -1,0 +1,159 @@
+{
+  "snapshotAt": "2027-01-01T20:28:45.535Z",
+  "source": "delta-live-scan-report artifact from successful run #4",
+  "timeframe": "15m",
+  "horizonHours": 4,
+  "barrierATR": 1.5,
+  "rows": [
+    {
+      "symbol": "BTCUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 3.8,
+      "bearishScore": 27.5
+    },
+    {
+      "symbol": "ETHUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 30,
+      "bearishScore": 18.3
+    },
+    {
+      "symbol": "SOLUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 22.3,
+      "bearishScore": 17.5
+    },
+    {
+      "symbol": "XAUTUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 2.8,
+      "bearishScore": 30.5
+    },
+    {
+      "symbol": "ZECUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 23.8,
+      "bearishScore": 8.3
+    },
+    {
+      "symbol": "POPCATUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 38.5,
+      "bearishScore": 13.8
+    },
+    {
+      "symbol": "STRKUSD",
+      "technicalSide": "LONG",
+      "bullishScore": 49.5,
+      "bearishScore": 10.3
+    },
+    {
+      "symbol": "MUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 18.8,
+      "bearishScore": 24.3
+    },
+    {
+      "symbol": "XRPUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 35,
+      "bearishScore": 27
+    },
+    {
+      "symbol": "SKYAIUSD",
+      "technicalSide": "LONG",
+      "bullishScore": 16.3,
+      "bearishScore": 20.8
+    },
+    {
+      "symbol": "PAXGUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 6.3,
+      "bearishScore": 44.8
+    },
+    {
+      "symbol": "BTWUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 10.3,
+      "bearishScore": 26.3
+    },
+    {
+      "symbol": "VVVUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 55,
+      "bearishScore": 19
+    },
+    {
+      "symbol": "ENJUSD",
+      "technicalSide": "LONG",
+      "bullishScore": 24,
+      "bearishScore": 2.8
+    },
+    {
+      "symbol": "FRAXUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 16.3,
+      "bearishScore": 23.3
+    },
+    {
+      "symbol": "RIVERUSD",
+      "technicalSide": "SHORT",
+      "bullishScore": 12.8,
+      "bearishScore": 21
+    },
+    {
+      "symbol": "ANTBUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 5.5,
+      "bearishScore": 25.8
+    },
+    {
+      "symbol": "UNIUSD",
+      "technicalSide": "SHORT",
+      "bullishScore": 18,
+      "bearishScore": 25.5
+    },
+    {
+      "symbol": "INITUSD",
+      "technicalSide": "LONG",
+      "bullishScore": 72.5,
+      "bearishScore": 0
+    },
+    {
+      "symbol": "DOGEUSD",
+      "technicalSide": "SHORT",
+      "bullishScore": 0,
+      "bearishScore": 79
+    },
+    {
+      "symbol": "FARTCOINUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 32.8,
+      "bearishScore": 17.5
+    },
+    {
+      "symbol": "AAVEUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 24.3,
+      "bearishScore": 22.3
+    },
+    {
+      "symbol": "PIEVERSEUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 51.8,
+      "bearishScore": 28
+    },
+    {
+      "symbol": "AIOTUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 21.3,
+      "bearishScore": 22.8
+    },
+    {
+      "symbol": "SNDKBUSD",
+      "technicalSide": "WAIT",
+      "bullishScore": 4.3,
+      "bearishScore": 48.5
+    }
+  ]
+}
