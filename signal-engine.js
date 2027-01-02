@@ -157,53 +157,53 @@
     const avgVolume = average(volumes.slice(-21, -1));
     const currentVolume = volumes[last];
 
-    // Balanced evidence model: each category has a fixed maximum.
-    // Scores are evidence strength, NOT win probabilities.
-    const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-    let longScore=0, shortScore=0;
-    const reasons=[];
+    let longScore = 0;
+    let shortScore = 0;
+    const reasons = [];
 
-    // Trend structure: 30 points maximum per side.
-    if(price>e20[last])longScore+=10; else if(price<e20[last])shortScore+=10;
-    if(e20[last]>e50[last])longScore+=10; else if(e20[last]<e50[last])shortScore+=10;
-    if(e50[last]>e100[last])longScore+=10; else if(e50[last]<e100[last])shortScore+=10;
+    if (price > e20[last]) longScore += 10;
+    else shortScore += 10;
 
-    // Momentum: RSI contributes up to 15, MACD up to 15.
-    longScore+=clamp((rsiValue-45)/20,0,1)*15;
-    shortScore+=clamp((55-rsiValue)/20,0,1)*15;
-    if(macdValue.histogram>0)longScore+=15;
-    else if(macdValue.histogram<0)shortScore+=15;
+    if (e20[last] > e50[last]) longScore += 15;
+    else shortScore += 15;
 
-    // Trend strength: ADX measures strength, while EMA alignment sets direction.
-    const trendStrength=clamp((adxValue-15)/25,0,1)*15;
-    if(e20[last]>e50[last])longScore+=trendStrength;
-    else if(e20[last]<e50[last])shortScore+=trendStrength;
+    if (e50[last] > e100[last]) longScore += 10;
+    else shortScore += 10;
 
-    // Relative volume only confirms the direction of the latest closed candle.
-    if(avgVolume>0&&currentVolume>avgVolume){
-      if(closes[last]>closes[last-1])longScore+=10;
-      else if(closes[last]<closes[last-1])shortScore+=10;
+    // RSI direction is measured around the neutral 50 line.
+    // Extreme readings still count as directional evidence, but are flagged below.
+    if (rsiValue > 50) longScore += 15;
+    else if (rsiValue < 50) shortScore += 15;
+
+    if (macdValue.histogram > 0) longScore += 15;
+    else if (macdValue.histogram < 0) shortScore += 15;
+
+    if (adxValue >= 25) {
+      if (longScore > shortScore) longScore += 15;
+      else if (shortScore > longScore) shortScore += 15;
     }
 
-    // Recent price impulse, normalized by ATR, contributes at most 15.
-    const impulse=clamp(Math.abs(closes[last]-closes[last-1])/Math.max(atrValue,1e-12),0,1)*15;
-    if(closes[last]>closes[last-1])longScore+=impulse;
-    else if(closes[last]<closes[last-1])shortScore+=impulse;
+    // Short-term candle momentum adds the final 10 points.
+    if (closes[last] > closes[last - 1]) longScore += 10;
+    else if (closes[last] < closes[last - 1]) shortScore += 10;
 
-    longScore=Math.round(clamp(longScore,0,100));
-    shortScore=Math.round(clamp(shortScore,0,100));
+    if (currentVolume > avgVolume) {
+      if (longScore > shortScore) longScore += 10;
+      else if (shortScore > longScore) shortScore += 10;
+    }
 
-    if(longScore>shortScore)reasons.push("Bullish evidence leads");
-    if(shortScore>longScore)reasons.push("Bearish evidence leads");
-    if(adxValue<20)reasons.push("Weak trend strength");
-    if(rsiValue>70||rsiValue<30)reasons.push("RSI extreme; late-entry/reversal risk");
-    if(Math.abs(longScore-shortScore)<12)reasons.push("Directional evidence is closely balanced");
+    if (longScore > shortScore) reasons.push("Bullish trend");
+    if (shortScore > longScore) reasons.push("Bearish trend");
+    if (adxValue < 20) reasons.push("Weak trend strength");
+    if (rsiValue > 70 || rsiValue < 30) reasons.push("RSI extreme");
 
-    const score=Math.max(longScore,shortScore);
-    const scoreGap=Math.abs(longScore-shortScore);
-    const side=
-      score>=55&&scoreGap>=12&&longScore>shortScore?"LONG":
-      score>=55&&scoreGap>=12&&shortScore>longScore?"SHORT":
+    const score = Math.max(longScore, shortScore);
+    const scoreGap = Math.abs(longScore - shortScore);
+    // Directional signals require a minimum evidence score and clear
+    // separation between bullish and bearish evidence.
+    const side =
+      score >= 45 && scoreGap >= 8 && longScore > shortScore ? "LONG" :
+      score >= 45 && scoreGap >= 8 && shortScore > longScore ? "SHORT" :
       "WAIT";
 
     const risk = atrValue * 1.5;
@@ -212,9 +212,9 @@
       symbol,
       timeframe: "15m",
       side,
-      score: score,
-      bullishScore: longScore,
-      bearishScore: shortScore,
+      score: Math.min(100, Math.round(score)),
+      bullishScore: Math.min(100, Math.round(longScore)),
+      bearishScore: Math.min(100, Math.round(shortScore)),
       scoreGap: Math.round(scoreGap),
       entry: price,
       stopLoss: side === "LONG" ? price - risk :
