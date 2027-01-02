@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "event-hybrid-engine.js"
+      - "journal-engine.js"
+      - "scripts/journal-engine-test.js"
       - "signals.html"
       - "index.html"
       - "package.json"
@@ -26,7 +28,7 @@ jobs:
       - name: Build app assets
         run: npm run build:web
       - name: Validate new engine
-        run: node scripts/event-hybrid-engine-test.js
+        run: node scripts/event-hybrid-engine-test.js && node scripts/journal-engine-test.js
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Capacitor
