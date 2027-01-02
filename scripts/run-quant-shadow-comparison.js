@@ -10,7 +10,8 @@ async function main(){
  const symbol=process.env.SYMBOL||"BTCUSD";
  const product=await engine.fetchProduct(symbol);
  const data=await engine.load(symbol);
- // Shared raw candle/OI dataset is loaded once and reused by every variant.\n const variants=["BASELINE","KER","KER_OI_ENHANCED","KER_OI_ENHANCED_EV"];
+ // Shared raw candle/OI dataset is loaded once and reused by every variant.
+ const variants=["BASELINE","KER","KER_OI_ENHANCED","KER_OI_ENHANCED_EV"];
  const reports=[];
  for(const variant of variants){
   console.log("Running shadow variant:",variant);
