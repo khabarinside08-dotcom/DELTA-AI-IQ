@@ -7,7 +7,9 @@ on:
       - "scripts/adaptive-market-intelligence.js"
       - "scripts/tests/adaptive-market-intelligence.test.js"
       - "scripts/adaptive-event-features.js"
+      - "scripts/delta-public-market-feed.js"
       - "scripts/tests/adaptive-event-features.test.js"
+      - "scripts/tests/delta-public-market-feed.test.js"
       - ".github/workflows/adaptive-market-intelligence.yml"
 
 permissions:
@@ -24,4 +26,4 @@ jobs:
           node-version: 20
       - name: Run deterministic unit tests
         working-directory: scripts
-        run: node tests/adaptive-market-intelligence.test.js && node tests/adaptive-event-features.test.js
+        run: node tests/adaptive-market-intelligence.test.js && node tests/adaptive-event-features.test.js && node tests/delta-public-market-feed.test.js
