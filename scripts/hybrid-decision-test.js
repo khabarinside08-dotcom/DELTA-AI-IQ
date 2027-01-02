@@ -67,4 +67,16 @@ for (const side of ["LONG", "SHORT"]) {
     "low entry quality must not approve");
 }
 
+
+{
+  const f = fixture("LONG");
+  f.signal.side = "WAIT";
+  f.signal.bullishScore = 40;
+  f.signal.bearishScore = 35;
+  const result = analyze(f.signal, f.oi, f.mtf, f.structure, null);
+  assert.equal(result.finalSide, "WAIT", "15m WAIT must remain WAIT");
+  assert.ok(!result.missing.includes("Entry quality unavailable"),
+    "entry quality is not applicable when 15m has no directional setup");
+}
+
 console.log("Hybrid decision tests passed: LONG, SHORT, missing OI, conflicting MTF, opposing structure, low entry quality.");
