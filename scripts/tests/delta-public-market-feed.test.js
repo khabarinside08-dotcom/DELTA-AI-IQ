@@ -27,7 +27,7 @@ ws.message({type:"trades",sy:"BTCUSD",p:"100.5",s:4,r:"t",t:ts,ts:ts});
 ws.message({type:"trades",sy:"BTCUSD",p:"100.4",s:2,r:"m",t:ts+1000,ts:ts+1000});
 ws.message({type:"ob_l2",sy:"BTCUSD",a:[["101","8"],["102","10"]],b:[["100","12"],["99","5"]],lts:ts+2000,ts:ts+2000});
 ws.message({type:"ticker",sy:"BTCUSD",ts:ts+3000,d:[{s:"BTCUSD",m:"100.7",oi:["5000","12345"]}]});
-ws.message({type:"funding_rate",sy:"BTCUSD",ts:ts+4000,fr:0.0001});
+ws.message({type:"funding_rate",sy:"BTCUSD",ts:ts+4000,fr:0.01});
 
 const snap=feed.getSnapshot("BTCUSD");
 assert.equal(snap.trades.length,2);
@@ -36,6 +36,7 @@ assert.equal(snap.trades[1].side,"sell");
 assert.equal(snap.books[0].bidPrice,100);
 assert.equal(snap.books[0].askPrice,101);
 assert.equal(snap.ticker[0].openInterest,5000);
+assert.equal(snap.funding.ratePercent,0.01);
 assert.equal(snap.funding.rateBps,1);
 assert.equal(feed.getSnapshot("ETHUSD").trades.length,0);
 assert.ok(updates.length>=5);
