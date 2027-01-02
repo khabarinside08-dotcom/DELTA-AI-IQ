@@ -1,0 +1,32 @@
+name: Historical WAIT Near-Miss Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/wait-nearmiss-audit.js"
+      - "data/wait-nearmiss-snapshot.json"
+      - ".github/workflows/wait-nearmiss-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  near-miss-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run frozen-snapshot 4-hour WAIT audit
+        run: node scripts/wait-nearmiss-audit.js
+      - name: Upload near-miss audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wait-nearmiss-audit
+          path: artifacts/wait-nearmiss-audit.json
+          if-no-files-found: error
+          retention-days: 30
