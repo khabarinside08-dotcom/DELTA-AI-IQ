@@ -55,6 +55,14 @@ for (const side of ["LONG", "SHORT"]) {
     "conflicting higher timeframe must not approve");
 }
 {
+  const f = fixture("LONG");
+  f.structure.event = "NO CONFIRMED BOS";
+  const result = analyze(f.signal, f.oi, f.mtf, f.structure, f.entry);
+  assert.equal(result.finalSide, "WAIT", "matching structure trend without a confirmed BOS/CHoCH must remain WAIT");
+  assert.equal(result.checks.matchingStructureTrend, true);
+  assert.equal(result.checks.matchingStructureEvent, false);
+}
+{
   const f = fixture("SHORT");
   f.structure.event = "BULLISH BOS";
   assert.equal(analyze(f.signal, f.oi, f.mtf, f.structure, f.entry).finalSide, "WAIT",
@@ -79,4 +87,4 @@ for (const side of ["LONG", "SHORT"]) {
     "entry quality is not applicable when 15m has no directional setup");
 }
 
-console.log("Hybrid decision tests passed: LONG, SHORT, missing OI, conflicting MTF, opposing structure, low entry quality.");
+console.log("Hybrid decision tests passed: LONG, SHORT, missing OI, conflicting MTF, structure trend/event separation, opposing structure, low entry quality.");
