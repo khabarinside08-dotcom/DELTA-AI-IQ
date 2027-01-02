@@ -13,13 +13,14 @@ const logReturns=p=>p.slice(1).map((x,i)=>Math.log(x/p[i]));
 function buildEventFeatures(input,options={}) {
  const now=finite(options.nowMs)?options.nowMs:Date.now();
  const maxAgeMs=finite(options.maxAgeMs)?options.maxAgeMs:120000;
- const trades=(input?.trades||[]).filter(x=>finite(x.timestampMs)&&finite(x.price)&&x.price>0&&finite(x.size)&&x.size>0).sort((a,b)=>a.timestampMs-b.timestampMs);
+ const trades=(input?.trades||[]).filter(x=>finite(x.timestampMs)&&finite(x.price)&&x.price>0&&finite(x.size)&&x.size>0&&(x.side==="buy"||x.side==="sell")).sort((a,b)=>a.timestampMs-b.timestampMs);
  const books=(input?.books||[]).filter(x=>finite(x.timestampMs)&&finite(x.bidPrice)&&finite(x.askPrice)&&finite(x.bidSize)&&finite(x.askSize)&&x.bidPrice>0&&x.askPrice>=x.bidPrice&&x.bidSize>=0&&x.askSize>=0).sort((a,b)=>a.timestampMs-b.timestampMs);
  const ticker=(input?.ticker||[]).filter(x=>finite(x.timestampMs)&&finite(x.price)&&x.price>0&&finite(x.openInterest)&&x.openInterest>0).sort((a,b)=>a.timestampMs-b.timestampMs);
  const funding=input?.funding;
  if(trades.length<32||books.length<4||ticker.length<8||!funding||!finite(funding.rateBps)||!finite(funding.timestampMs)) return {status:"WAIT",reason:"INSUFFICIENT_EVENT_COVERAGE"};
- const latest=Math.max(trades.at(-1).timestampMs,books.at(-1).timestampMs,ticker.at(-1).timestampMs,funding.timestampMs);
- if(latest>now+5000||now-latest>maxAgeMs) return {status:"WAIT",reason:"STALE_OR_FUTURE_EVENT_DATA"};
+ const sourceTimes=[trades.at(-1).timestampMs,books.at(-1).timestampMs,ticker.at(-1).timestampMs,funding.timestampMs];
+ if(sourceTimes.some(t=>t>now+5000||now-t>maxAgeMs)) return {status:"WAIT",reason:"STALE_OR_FUTURE_EVENT_DATA"};
+ const latest=Math.max(...sourceTimes);
  const prices=trades.map(x=>x.price),lastPrice=prices.at(-1);
  const prior=prices.slice(-32,-8),rangeHigh=Math.max(...prior),rangeLow=Math.min(...prior);
  const returns=logReturns(prices.slice(-24)),returnVol=Math.sqrt(mean(returns.map(x=>x*x)));
@@ -28,8 +29,10 @@ function buildEventFeatures(input,options={}) {
  const marketStructure=clamp(tanh(structureEdge/(returnVol*2)),-1,1);
  const recentImpulse=Math.log(prices.at(-1)/prices.at(-9));
  const momentum=clamp(tanh(recentImpulse/(returnVol*Math.sqrt(8)*1.5)),-1,1);
- const bookImbalances=books.slice(-8).map(b=>(b.bidSize-b.askSize)/Math.max(b.bidSize+b.askSize,1e-12));
- const volumeImbalance=clamp(mean(bookImbalances),-1,1);
+ const recentTrades=trades.slice(-32);
+ const buyVolume=recentTrades.filter(t=>t.side==="buy").reduce((s,t)=>s+t.size,0);
+ const sellVolume=recentTrades.filter(t=>t.side==="sell").reduce((s,t)=>s+t.size,0);
+ const volumeImbalance=clamp((buyVolume-sellVolume)/Math.max(buyVolume+sellVolume,1e-12),-1,1);
  const oiStart=ticker.at(-8),oiEnd=ticker.at(-1);
  const priceChange=(oiEnd.price-oiStart.price)/oiStart.price,oiChange=(oiEnd.openInterest-oiStart.openInterest)/oiStart.openInterest;
  let openInterest=0;
@@ -44,7 +47,7 @@ function buildEventFeatures(input,options={}) {
   observedAtMs:latest,dataQuality:"valid",price:lastPrice,microstructure:{spreadBps},
   volatility:{atrFraction},risk:{minRewardRisk:finite(options.minRewardRisk)?options.minRewardRisk:2},
   features:{marketStructure,momentum,volumeImbalance,openInterest,fundingPositionBias,volatilityLiquidity},
-  diagnostics:{tradeEvents:trades.length,bookEvents:books.length,tickerEvents:ticker.length,returnVol,priceChangePercent:priceChange*100,openInterestChangePercent:oiChange*100}
+  diagnostics:{tradeEvents:trades.length,bookEvents:books.length,tickerEvents:ticker.length,buyVolume,sellVolume,returnVol,priceChangePercent:priceChange*100,openInterestChangePercent:oiChange*100}
  }};
 }
 module.exports={buildEventFeatures};
