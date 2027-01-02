@@ -99,7 +99,7 @@ td b{font-size:11px}
     <div class="count"><b class="grey" id="waitCount">--</b><span>WAIT</span></div>
    </div>
    <div class="muted" id="scanInfo" style="margin-top:12px">Signal scan is starting…</div>
-   <div style="margin-top:13px"><a class="action" href="signals.html">Open AI Scanner →</a></div>
+   <div style="margin-top:13px"><a class="action" href="signals.html?v=20270102-fix2">Open AI Scanner →</a></div>
   </div>
  </section>
 </div>
@@ -121,37 +121,80 @@ td b{font-size:11px}
 
 <section id="journal">
  <div class="section-title">Signal Journal <small>Performance tracking</small></div>
- <div class="panel"><div class="muted">Your signal history and outcome tracking will be shown here when journal records are connected.</div></div>
+ <div class="panel">
+  <div class="signal-counts" style="margin-bottom:12px">
+   <div class="count"><b id="journalScans">0</b><span>SAVED SCANS</span></div>
+   <div class="count"><b id="journalSignals">0</b><span>SAVED SIGNALS</span></div>
+   <div class="count"><b id="journalUpdated">--</b><span>LAST SCAN</span></div>
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>TIME</th><th>COIN</th><th>SIGNAL</th><th>SCORE</th><th>ENTRY</th></tr></thead><tbody id="journalRows"><tr><td colspan="5">No scan history yet. Complete a scan in AI Scanner to create journal records.</td></tr></tbody></table></div>
+ </div>
 </section>
 <section id="more">
  <div class="section-title">Platform</div>
- <div class="panel"><div class="actions"><a class="action" href="signals.html">AI Futures Scanner</a><a class="action secondary" href="README.md">Project Info</a></div><p class="muted" style="margin-bottom:0">Signals only · No automatic order execution · Real Delta Exchange market data.</p></div>
+ <div class="panel">
+  <div class="signal-counts">
+   <div class="count"><b class="teal">LIVE</b><span>MARKET DATA</span></div>
+   <div class="count"><b>15m</b><span>PRIMARY SIGNAL</span></div>
+   <div class="count"><b>50</b><span>VOLUME SCAN</span></div>
+  </div>
+  <div class="section-title" style="margin-top:15px">Platform Information</div>
+  <div class="legend">
+   <div class="legend-row"><span class="legend-name">Market data</span><b>Delta Exchange public API</b></div>
+   <div class="legend-row"><span class="legend-name">Signal timeframe</span><b>Closed 15-minute candles</b></div>
+   <div class="legend-row"><span class="legend-name">Confirmation</span><b>Open Interest + Funding</b></div>
+   <div class="legend-row"><span class="legend-name">Scan universe</span><b>Top 50 by 24h turnover</b></div>
+   <div class="legend-row"><span class="legend-name">Execution mode</span><b class="teal">Read-only · No auto trading</b></div>
+   <div class="legend-row"><span class="legend-name">Market connection</span><b id="moreApiStatus">Checking…</b></div>
+   <div class="legend-row"><span class="legend-name">Last market update</span><b id="moreUpdated">--</b></div>
+  </div>
+  <div class="actions" style="margin-top:15px"><a class="action" href="signals.html?v=20270102-fix2">Open AI Scanner</a><a class="action secondary" href="#home">Back to Home</a></div>
+  <p class="muted" style="margin-bottom:0">This app displays market analysis only. It does not place, modify, or close orders.</p>
+ </div>
 </section>
 <p class="notice">Market sentiment is calculated from live 24-hour ticker breadth, not a price prediction. AI signals use fully closed 15-minute candles. Technical signals are not guaranteed predictions. No automatic trading or order execution.</p>
 </main>
 
 <nav class="bottom-nav">
  <a class="active" href="#home"><span class="nav-icon">⌂</span>Home</a>
- <a href="signals.html"><span class="nav-icon">⌁</span>Scanner</a>
+ <a href="signals.html?v=20270102-fix2"><span class="nav-icon">⌁</span>Scanner</a>
  <a href="#markets"><span class="nav-icon">▤</span>Markets</a>
  <a href="#journal"><span class="nav-icon">◷</span>Journal</a>
  <a href="#more"><span class="nav-icon">⋯</span>More</a>
 </nav>
 
-<script src="signal-engine.js?v=20270101-6"></script>
-<script src="oi-funding.js?v=20270101-1"></script>
+<script src="signal-engine.js?v=20270102-fix2"></script>
+<script src="oi-funding.js?v=20270102-fix2"></script>
 <script>
 const API="https://api.india.delta.exchange/v2";
 let marketData=[],marketMode="volume",scanBusy=false;
 const n=v=>Number(v)||0;
 const fmt=v=>n(v).toLocaleString("en-US",{maximumFractionDigits:6});
+const JOURNAL_KEY="daiq_signal_journal_v1";
+function saveJournalScan(results){
+ try{
+  const history=JSON.parse(localStorage.getItem(JOURNAL_KEY)||"[]");
+  history.unshift({scannedAt:new Date().toISOString(),results:results.map(x=>({symbol:x.symbol,side:x.side,score:x.score,entry:x.entry}))});
+  localStorage.setItem(JOURNAL_KEY,JSON.stringify(history.slice(0,20)));
+ }catch(e){console.warn("Journal storage unavailable",e);}
+}
+function renderJournal(){
+ let history=[];
+ try{history=JSON.parse(localStorage.getItem(JOURNAL_KEY)||"[]");}catch(e){}
+ const scans=history.length, all=history.flatMap(x=>x.results||[]);
+ document.getElementById("journalScans").textContent=scans;
+ document.getElementById("journalSignals").textContent=all.length;
+ document.getElementById("journalUpdated").textContent=scans?new Date(history[0].scannedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"--";
+ const rows=history.flatMap(h=>(h.results||[]).map(x=>({...x,scannedAt:h.scannedAt}))).slice(0,30);
+ document.getElementById("journalRows").innerHTML=rows.map(x=>'<tr><td>'+new Date(x.scannedAt).toLocaleString()+'</td><td><b>'+x.symbol+'</b></td><td class="'+(x.side==="LONG"?"teal":x.side==="SHORT"?"red":"grey")+'">'+x.side+'</td><td>'+fmt(x.score)+'</td><td>'+fmt(x.entry)+'</td></tr>').join("")||'<tr><td colspan="5">No scan history yet. Complete a scan in AI Scanner to create journal records.</td></tr>';
+}
 function setMarketMode(mode){marketMode=mode;renderMarkets()}
 function renderMarkets(){
  let rows=[...marketData];
  if(marketMode==="gain")rows.sort((a,b)=>b.change-a.change);
  else if(marketMode==="loss")rows.sort((a,b)=>a.change-b.change);
  else rows.sort((a,b)=>b.volume-a.volume);
- document.getElementById("marketRows").innerHTML=rows.slice(0,15).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.change>=0?'change-up':'change-down')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</td><td>'+fmt(x.volume)+'</td><td>'+fmt(x.oi)+'</td></tr>').join("")||'<tr><td colspan="5">No live markets available</td></tr>';
+ document.getElementById("marketRows").innerHTML=rows.slice(0,15).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.change===null?'grey':x.change>=0?'change-up':'change-down')+'">'+(x.change===null?'N/A':(x.change>0?'+':'')+x.change.toFixed(2)+'%')+'</td><td>'+fmt(x.volume)+'</td><td>'+fmt(x.oi)+'</td></tr>').join("")||'<tr><td colspan="5">No live markets available</td></tr>';
 }
 function renderSentiment(){
  const total=marketData.length||1;
@@ -174,7 +217,8 @@ async function loadMarkets(){
  if(!p.success||!t.success)throw Error("Delta API response error");
  const allowed=new Set((p.result||[]).map(x=>x.symbol));
  marketData=(t.result||[]).filter(x=>allowed.has(x.symbol)).map(x=>({
-  symbol:x.symbol,price:n(x.close||x.mark_price),change:n(x.mark_price_change_24h||x.price_change_24h),
+  symbol:x.symbol,price:n(x.close||x.mark_price),
+  change:(()=>{const v=Number(x.ltp_change_24h??x.mark_price_change_24h??x.price_change_24h);if(Number.isFinite(v))return v;const o=Number(x.open),c=Number(x.close);return o>0&&c>0?(c-o)/o*100:null;})(),
   volume:n(x.turnover_usd||x.turnover||x.volume),oi:n(x.oi||x.open_interest)
  })).filter(x=>x.price>0);
  if(!marketData.length)throw Error("No live perpetual tickers matched");
@@ -183,19 +227,23 @@ async function loadMarkets(){
  document.getElementById("liveState").textContent="● LIVE DATA";
  const sorted=[...marketData].sort((a,b)=>b.change-a.change),g=sorted[0],l=sorted[sorted.length-1];
  document.getElementById("gainer").textContent=g.symbol;
- document.getElementById("gainerChange").textContent="+"+g.change.toFixed(2)+"% · 24h";
+ document.getElementById("gainerChange").textContent=g.change===null?"24h change unavailable":(g.change>=0?"+":"")+g.change.toFixed(2)+"% · 24h";
  document.getElementById("loser").textContent=l.symbol;
- document.getElementById("loserChange").textContent=l.change.toFixed(2)+"% · 24h";
+ document.getElementById("loserChange").textContent=l.change===null?"24h change unavailable":(l.change>=0?"+":"")+l.change.toFixed(2)+"% · 24h";
  renderSentiment();renderMarkets();
  const top=[...marketData].sort((a,b)=>b.volume-a.volume).slice(0,5);
  document.getElementById("smartList").innerHTML=top.map(x=>'<div class="smart"><div><div class="coin">'+x.symbol+'</div><div class="coin-sub">Vol '+fmt(x.volume)+' · '+(x.change>=0?'+':'')+x.change.toFixed(2)+'%</div></div><div class="smart-right"><div class="side '+(x.change>=0?'teal':'red')+'">'+(x.change>=0?'BULLISH':'BEARISH')+'</div><div class="score">24H MARKET BIAS</div></div></div>').join("");
  document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString();
+ document.getElementById("moreApiStatus").textContent="Connected";
+ document.getElementById("moreUpdated").textContent=new Date().toLocaleTimeString();
+ renderJournal();
 }
 async function scanSignals(){
  if(scanBusy||!marketData.length||!window.DeltaSignalEngine)return;
  scanBusy=true;
  const top=[...marketData].sort((a,b)=>b.volume-a.volume).slice(0,50);
  let longs=0,shorts=0,waits=0,done=0;
+ const journalResults=[];
  document.getElementById("scanInfo").textContent="Scanning top 50 volume futures…";
  for(const item of top){
   try{
@@ -207,6 +255,7 @@ async function scanSignals(){
     bias==="BEARISH CONFIRMATION" && s.side==="SHORT" ? "SHORT" :
     "WAIT";
    if(finalSide==="LONG")longs++;else if(finalSide==="SHORT")shorts++;else waits++;
+   journalResults.push({symbol:item.symbol,side:finalSide,score:s.score,entry:s.entry});
   }catch(e){waits++;}
   done++;
   document.getElementById("scanInfo").textContent="15m scan progress: "+done+"/"+top.length;
@@ -215,12 +264,15 @@ async function scanSignals(){
   document.getElementById("waitCount").textContent=waits;
  }
  document.getElementById("scanInfo").textContent="Top 50 volume futures scanned · Closed 15m candles · Refreshes every 15 minutes.";
+ if(journalResults.length)saveJournalScan(journalResults);
+ renderJournal();
  scanBusy=false;
 }
 async function refresh(){
  try{await loadMarkets();await scanSignals();}
  catch(e){document.getElementById("marketStatus").textContent="API ERROR";document.getElementById("liveState").textContent="● DATA ISSUE";document.getElementById("updated").textContent=e.message;}
 }
+renderJournal();
 refresh();
 setInterval(loadMarkets,30000);
 setInterval(scanSignals,15*60*1000);
