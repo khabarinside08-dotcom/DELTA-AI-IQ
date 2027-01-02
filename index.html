@@ -69,7 +69,7 @@ table{border-collapse:collapse;width:100%;min-width:570px}th,td{padding:11px 10p
 <script src="event-hybrid-engine.js?v=20270102-suite"></script>
 <script>
 const API='https://api.india.delta.exchange/v2';let markets=[],mode='volume',busy=false;
-const num=x=>{const n=Number(x);return Number.isFinite(n)?n:0},fmt=x=>num(x).toLocaleString('en-US',{maximumFractionDigits:6});
+const num=x=>{const n=Number(x);return Number.isFinite(n)?n:0},firstNum=(o,keys)=>{for(const k of keys){if(o[k]!==undefined&&o[k]!==null&&o[k]!=='' ){const n=Number(o[k]);if(Number.isFinite(n))return n}}return 0},fmt=x=>num(x).toLocaleString('en-US',{maximumFractionDigits:6});
 async function api(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw Error('Delta API HTTP '+r.status);const j=await r.json();if(!j.success)throw Error('Delta API returned unsuccessful response');return j.result}
 function renderMarkets(){let a=[...markets];if(mode==='gain')a.sort((x,y)=>y.change-x.change);else if(mode==='loss')a.sort((x,y)=>x.change-y.change);else a.sort((x,y)=>y.volume-x.volume);document.getElementById('marketRows').innerHTML=a.slice(0,25).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.change>=0?'teal':'red')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</td><td>'+fmt(x.volume)+'</td><td>'+fmt(x.oi)+'</td></tr>').join('')}
 function sortMode(m,b){mode=m;document.querySelectorAll('.pill').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderMarkets()}
