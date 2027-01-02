@@ -40,7 +40,8 @@ function buildEventFeatures(input,options={}) {
  let openInterest=0;
  if(Math.abs(oiChange)>0.0001) openInterest=oiChange>0?clamp(tanh(oiChange*100)*Math.sign(priceChange),-1,1):clamp(tanh(priceChange*100)*0.35,-1,1);
  // rateBps is required to be unit-normalized by the upstream Delta adapter.
- const fundingPositionBias=clamp(-tanh(funding.rateBps/8),-1,1);
+ // Do not let an undocumented funding-rate unit influence direction.
+ const fundingPositionBias=funding.unitVerified===true?clamp(-tanh(funding.rateBps/8),-1,1):0;
  const book=books.at(-1),mid=(book.bidPrice+book.askPrice)/2,spreadBps=(book.askPrice-book.bidPrice)/mid*10000;
  if(!finite(spreadBps)||spreadBps<0||spreadBps>25) return {status:"WAIT",reason:"SPREAD_UNSAFE_OR_UNAVAILABLE"};
  const volatilityLiquidity=clamp(momentum*(1-spreadBps/50),-1,1);
