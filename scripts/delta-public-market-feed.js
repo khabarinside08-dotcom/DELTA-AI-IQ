@@ -148,10 +148,11 @@ class DeltaPublicMarketFeed {
     if (message.type === "funding_rate") {
       const timestampMs = this._microsToMs(message.ts);
       const rate = Number(message.fr);
-      // Delta publishes funding_rate in percent units: 0.01 means 0.01%.
-      // 0.01% equals 1 basis point, so convert percent to bps with *100.
+      // Delta's published sample does not explicitly state the unit. Preserve
+      // the raw value; percent-to-bps is only a provisional interpretation.
+      // The scorer must neutralize funding until an independent unit audit.
       if (timestampMs && Number.isFinite(rate)) {
-        state.funding = { timestampMs, ratePercent: rate, rateBps: rate * 100 };
+        state.funding = { timestampMs, rawRate: rate, rateBps: rate * 100, unit: "percent_assumed", unitVerified: false };
         this._emit(symbol, "funding_rate");
       }
     }
