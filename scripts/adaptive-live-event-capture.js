@@ -65,13 +65,18 @@ async function selectSymbols() {
   const ranked = await selectSymbols();
   const symbols = ranked.map(x => x.symbol);
   const errors = [];
+  const subscriptionAcks = [];
   let status = "starting";
   const feed = new DeltaPublicMarketFeed({
     WebSocket,
     symbols,
     maxEvents: 512,
     reconnectMs: 5000,
-    onStatus: value => { status = value.status; console.log("FEED_STATUS=" + JSON.stringify(value)); },
+    onStatus: value => {
+      status = value.status;
+      if (value.status === "subscriptions_acknowledged") subscriptionAcks.push({ at: new Date().toISOString(), ...value });
+      console.log("FEED_STATUS=" + JSON.stringify(value));
+    },
     onError: value => { errors.push({ at: new Date().toISOString(), ...value }); console.error("FEED_ERROR=" + JSON.stringify(value)); }
   });
 
@@ -93,7 +98,9 @@ async function selectSymbols() {
         trades: snapshot.trades.length,
         books: snapshot.books.length,
         tickerOi: snapshot.ticker.length,
-        fundingPresent: Boolean(snapshot.funding)
+        fundingPresent: Boolean(snapshot.funding),
+        tradeSpanMs: snapshot.trades.length > 1 ? snapshot.trades.at(-1).timestampMs - snapshot.trades[0].timestampMs : 0,
+        tickerSpanMs: snapshot.ticker.length > 1 ? snapshot.ticker.at(-1).timestampMs - snapshot.ticker[0].timestampMs : 0
       },
       featureStatus: built.status,
       featureReason: built.reason || null,
@@ -113,6 +120,7 @@ async function selectSymbols() {
     endpoint: "wss://public-socket.india.delta.exchange",
     symbols,
     feedFinalStatus: status,
+    subscriptionAcks,
     connectionErrors: errors,
     summary: {
       symbolsRequested: symbols.length,
