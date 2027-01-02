@@ -20,14 +20,33 @@ async function getJSON(url) {
   return body;
 }
 
+async function getAllLivePerpetualProducts() {
+  const all = [];
+  const seen = new Set();
+  let after = null;
+  for (let page = 0; page < 20; page++) {
+    const params = new URLSearchParams({
+      contract_types: "perpetual_futures",
+      states: "live",
+      page_size: "500"
+    });
+    if (after) params.set("after", after);
+    const response = await getJSON(API + "/products?" + params.toString());
+    all.push(...(response.result || []).filter(p => p.symbol && p.state === "live"));
+    const next = response.meta && response.meta.after;
+    if (!next || seen.has(next)) break;
+    seen.add(next);
+    after = next;
+  }
+  return [...new Map(all.map(p => [p.symbol, p])).values()];
+}
+
 async function selectSymbols() {
-  const [productsResponse, tickersResponse] = await Promise.all([
-    getJSON(API + "/products?contract_types=perpetual_futures&states=live&page_size=500"),
+  const [products, tickersResponse] = await Promise.all([
+    getAllLivePerpetualProducts(),
     getJSON(API + "/tickers?contract_types=perpetual_futures")
   ]);
-  const liveSymbols = new Set((productsResponse.result || [])
-    .filter(p => p.symbol && p.state === "live")
-    .map(p => p.symbol));
+  const liveSymbols = new Set(products.map(p => p.symbol));
   const ranked = (tickersResponse.result || [])
     .filter(t => liveSymbols.has(t.symbol))
     .map(t => ({
