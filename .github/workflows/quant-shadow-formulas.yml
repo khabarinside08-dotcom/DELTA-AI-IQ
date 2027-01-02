@@ -3,10 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/timeframe-independent-engine]
-    paths:
-      - "scripts/quant-shadow-formulas.js"
-      - "scripts/tests/quant-shadow-formulas.test.js"
-      - ".github/workflows/quant-shadow-formulas.yml"
 permissions:
   contents: read
 jobs:
