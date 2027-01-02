@@ -1,0 +1,22 @@
+name: Quant Shadow Formula Tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/timeframe-independent-engine]
+    paths:
+      - "scripts/quant-shadow-formulas.js"
+      - "scripts/tests/quant-shadow-formulas.test.js"
+      - ".github/workflows/quant-shadow-formulas.yml"
+permissions:
+  contents: read
+jobs:
+  formula-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run deterministic formula tests
+        run: node scripts/tests/quant-shadow-formulas.test.js
