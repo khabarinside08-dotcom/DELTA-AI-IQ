@@ -91,7 +91,9 @@ class DeltaPublicMarketFeed {
   _handleMessage(message) {
     if (!message || typeof message !== "object") return;
     if (message.type === "subscriptions") {
-      const failed = (message.channels || []).filter(c => c.error);
+      const channels = Array.isArray(message.channels) ? message.channels : [];
+      const failed = channels.filter(c => c.error);
+      this.onStatus({ status: "subscriptions_acknowledged", channels, failedCount: failed.length });
       if (failed.length) this.onError({ type: "subscription_error", channels: failed });
       return;
     }
