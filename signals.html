@@ -29,6 +29,11 @@ button:disabled{opacity:.5}
 .section{font-size:13px;color:#36d6a3;margin:15px 0 9px;font-weight:bold}
 .reason{font-size:12px;color:#a9bad0;line-height:1.6;margin-top:10px}
 #status{font-size:12px;color:#ffd166;margin:12px 0}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 15px}
+.filters button{background:#111c2e;color:#a9bad0;border:1px solid #26364d;padding:10px 15px;min-width:68px}
+.filters button.active{background:#087e67;color:#fff;border-color:#20b995}
+.filters button[data-filter="SHORT"].active{background:#a52d45;border-color:#e34c68}
+.filters button[data-filter="WAIT"].active{background:#76591b;border-color:#c89b36}
 #results{margin-top:15px}
 @media(min-width:700px){
 #results{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -67,6 +72,12 @@ button:disabled{opacity:.5}
 </div>
 
 <div id="status">Connecting...</div>
+<div class="filters" role="group" aria-label="Filter scan results">
+ <button type="button" class="active" data-filter="ALL" onclick="setSignalFilter('ALL')">ALL <span id="allFilterCount">0</span></button>
+ <button type="button" data-filter="LONG" onclick="setSignalFilter('LONG')">LONG <span id="longFilterCount">0</span></button>
+ <button type="button" data-filter="SHORT" onclick="setSignalFilter('SHORT')">SHORT <span id="shortFilterCount">0</span></button>
+ <button type="button" data-filter="WAIT" onclick="setSignalFilter('WAIT')">WAIT <span id="waitFilterCount">0</span></button>
+</div>
 <div id="results"></div>
 
 <p class="reason">
@@ -81,6 +92,20 @@ No automatic trading or order execution.
 <script>
 const API="https://api.india.delta.exchange/v2";
 let busy=false;
+let scanResults=[];
+let scanErrors=[];
+let activeSignalFilter="ALL";
+function setSignalFilter(filter){
+ activeSignalFilter=filter;
+ document.querySelectorAll(".filters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===filter));
+ renderSignalResults();
+}
+function renderSignalResults(){
+ const selected=activeSignalFilter==="ALL"?scanResults:scanResults.filter(x=>x.finalSide===activeSignalFilter);
+ const html=selected.map(x=>card(x.signal,x.oi,x.mtf,x.finalSide)).join("");
+ const errors=activeSignalFilter==="ALL"?scanErrors.map(x=>"<div class=\"card\">"+x.symbol+": "+x.message+"</div>").join(""):"";
+ document.getElementById("results").innerHTML=html+errors||"<div class=\"card\">No "+activeSignalFilter+" signals in this scan.</div>";
+}
 
 const fmt=n=>
  n===null||n===undefined||!Number.isFinite(Number(n))
@@ -153,6 +178,11 @@ async function getJSON(url){
 async function startScan(){
  if(busy)return;
  busy=true;
+ scanResults=[];
+ scanErrors=[];
+ activeSignalFilter="ALL";
+ document.querySelectorAll(".filters button").forEach(b=>b.classList.toggle("active",b.dataset.filter==="ALL"));
+ renderSignalResults();
 
  const btn=document.getElementById("refresh");
  btn.disabled=true;
@@ -241,8 +271,7 @@ async function startScan(){
 
  }catch(e){
  console.error(c.symbol,e);
- resultsBox.innerHTML+=
- `<div class="card">${c.symbol}: ${e.message}</div>`;
+ scanErrors.push({symbol:c.symbol,message:e.message});
  }
  }
 
@@ -251,14 +280,17 @@ async function startScan(){
  const longs=results.filter(x=>x.finalSide==="LONG").length;
  const shorts=results.filter(x=>x.finalSide==="SHORT").length;
  const waits=results.length-longs-shorts;
+ scanResults=results;
+ document.getElementById("allFilterCount").textContent=results.length+scanErrors.length;
+ document.getElementById("longFilterCount").textContent=longs;
+ document.getElementById("shortFilterCount").textContent=shorts;
+ document.getElementById("waitFilterCount").textContent=waits;
 
  document.getElementById("longs").textContent=longs;
  document.getElementById("shorts").textContent=shorts;
  document.getElementById("waits").textContent=waits;
 
- resultsBox.innerHTML=
- results.map(x=>card(x.signal,x.oi,x.mtf,x.finalSide)).join("")+
- resultsBox.innerHTML;
+ renderSignalResults();
 
  status.textContent=
  "Products: "+uniqueProducts.length+" | Tickers: "+tickers.length+" | Matched: "+matchedTickers.length+" | Top candidates: "+contracts.length+" | Valid signals: "+results.length+" | Failed: "+(contracts.length-results.length)+". See error cards for failures.";
