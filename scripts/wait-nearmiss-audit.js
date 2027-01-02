@@ -58,7 +58,8 @@ function evaluate(row,a,entryTime,snapshotMs,horizonMs,barrier){
  }
  const last=future[future.length-1],closeMove=sign*(last.close-entry)/atr;
  return {symbol:row.symbol,status:"EVALUATED",technicalSide:row.technicalSide,bias,
-  nearMissCandidate:row.technicalSide==="LONG"||row.technicalSide==="SHORT",
+  decisionClass:row.technicalSide==="WAIT"?"WAIT":"TECHNICAL_DIRECTIONAL",
+  nearMissCandidate:row.technicalSide==="WAIT",
   bullishScore:row.bullishScore,bearishScore:row.bearishScore,
   entryTime:new Date(entryTime).toISOString(),entry,atr,barrierATR:barrier,
   horizonHours:horizonMs/3600000,futureCandles:future.length,
@@ -82,15 +83,19 @@ function evaluate(row,a,entryTime,snapshotMs,horizonMs,barrier){
  }
  const evaluated=results.filter(x=>x.status==="EVALUATED");
  const count=(xs,k)=>xs.filter(x=>x.firstBarrier===k).length;
- const near=evaluated.filter(x=>x.nearMissCandidate);
+ const waitRows=evaluated.filter(x=>x.decisionClass==="WAIT");
+ const technicalDirectional=evaluated.filter(x=>x.decisionClass==="TECHNICAL_DIRECTIONAL");
  const summary={
   symbols:input.rows.length,evaluated:evaluated.length,apiErrors:results.filter(x=>x.status==="API_ERROR").length,
   immature:results.filter(x=>x.status==="HORIZON_NOT_MATURE").length,
-  nearMissCandidates:near.length,
-  candidateTargetFirst:count(near,"TARGET_FIRST"),candidateStopFirst:count(near,"STOP_FIRST"),
+  waitDecisions:waitRows.length,
+  waitTargetFirst:count(waitRows,"TARGET_FIRST"),waitStopFirst:count(waitRows,"STOP_FIRST"),
+  waitAmbiguous:count(waitRows,"AMBIGUOUS_SAME_CANDLE"),waitOpenAtHorizon:count(waitRows,"OPEN"),
+  technicalDirectionalDecisions:technicalDirectional.length,
+  technicalTargetFirst:count(technicalDirectional,"TARGET_FIRST"),technicalStopFirst:count(technicalDirectional,"STOP_FIRST"),
   allDirectionalTargetFirst:count(evaluated,"TARGET_FIRST"),allDirectionalStopFirst:count(evaluated,"STOP_FIRST"),
   ambiguous:count(evaluated,"AMBIGUOUS_SAME_CANDLE"),openAtHorizon:count(evaluated,"OPEN"),
-  note:"Single-snapshot diagnostic, not a statistically valid backtest. Bias is the 15m technical side when directional; otherwise the larger hybrid evidence score. Entry is next 15m candle open. Equal +/-1.5 ATR barriers; same-candle dual hits are ambiguous. No fees/slippage are applied because this is a path/missed-move audit, not a strategy P&L test."
+  note:"Single-snapshot diagnostic, not a statistically valid backtest. WAIT decisions are evaluated separately using the larger hybrid evidence score as diagnostic bias; technical LONG/SHORT decisions use their technical side. Entry is next 15m candle open. Equal +/-1.5 ATR barriers; same-candle dual hits are ambiguous. No fees/slippage are applied; this is a path/missed-move audit, not strategy P&L."
  };
  fs.mkdirSync(path.dirname(OUT),{recursive:true});
  fs.writeFileSync(OUT,JSON.stringify({generatedAt:new Date().toISOString(),snapshotAt:input.snapshotAt,method:{entry:"next 15m candle open",horizonHours:input.horizonHours,barrierATR:barrier},summary,results},null,2));
