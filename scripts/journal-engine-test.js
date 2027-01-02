@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const store=new Map(),ctx={window:{},globalThis:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},Date,Math};
+vm.runInNewContext(fs.readFileSync("journal-engine.js","utf8"),ctx);
+const j=ctx.window.DeltaPaperJournal;
+const sig={symbol:"BTCUSD",side:"LONG",entry:100,stopLoss:90,score:80};
+assert.equal(j.openSignal(sig).created,true);
+assert.equal(j.openSignal({...sig,side:"SHORT"}).created,false,"must block opposite-side duplicate while open");
+assert.equal(j.snapshot().open.length,1);
+assert.equal(j.updatePrice("BTCUSD",105).updated,true);
+assert.equal(j.snapshot().open.length,1);
+assert.equal(j.closeManual("BTCUSD",106).closed,true);
+assert.equal(j.snapshot().open.length,0);
+assert.equal(j.snapshot().closed.length,1);
+assert.equal(j.openSignal(sig).created,true,"new signal allowed after prior one is closed");
+assert.equal(j.openSignal({...sig,symbol:"ETHUSD"}).created,true,"different contract may open");
+assert.equal(j.snapshot().open.length,2);
+console.log("Paper journal uniqueness and close tests passed.");
