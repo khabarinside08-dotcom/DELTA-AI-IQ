@@ -68,11 +68,13 @@ function analyze(signal,oi,mtf,structure,entry){
  const matchingOI=leader==="LONG"?bias==="BULLISH CONFIRMATION":leader==="SHORT"?bias==="BEARISH CONFIRMATION":false;
  const matchingTechnical=technicalSide===leader;
  const matchingMTF=allCriticalReady&&frames.every(([name,frame])=>frame.trend===(leader==="LONG"?"BULLISH":"BEARISH"));
- const matchingStructure=leader==="LONG"
-  ?structure?.trend==="BULLISH"&&(structure.event==="BULLISH BOS"||structure.event==="BULLISH CHoCH")
+ const matchingStructureTrend=leader==="LONG"?structure?.trend==="BULLISH":leader==="SHORT"?structure?.trend==="BEARISH":false;
+ const matchingStructureEvent=leader==="LONG"
+  ?structure?.event==="BULLISH BOS"||structure?.event==="BULLISH CHoCH"
   :leader==="SHORT"
-   ?structure?.trend==="BEARISH"&&(structure.event==="BEARISH BOS"||structure.event==="BEARISH CHoCH")
+   ?structure?.event==="BEARISH BOS"||structure?.event==="BEARISH CHoCH"
    :false;
+ const matchingStructure=matchingStructureTrend&&matchingStructureEvent;
  const approved=allCriticalReady&&leader!=="WAIT"&&leaderScore>=65&&gap>=15&&matchingOI&&matchingTechnical&&matchingMTF&&matchingStructure&&(entry.grade==="BETTER"||entry.grade==="WATCH");
  const finalSide=approved?leader:"WAIT";
  if(!matchingTechnical)reasons.push("15m technical direction does not agree with the composite leader");
@@ -88,7 +90,7 @@ function analyze(signal,oi,mtf,structure,entry){
  return {
   finalSide,bullishScore:bullTotal,bearishScore:bearTotal,scoreGap:gap,
   components:{bullish:bull,bearish:bear,weights:WEIGHTS},
-  checks:{allCriticalReady,matchingTechnical,matchingMTF,matchingStructure,matchingOI,entryGrade:entry?.grade||"UNAVAILABLE"},
+  checks:{allCriticalReady,matchingTechnical,matchingMTF,matchingStructureTrend,matchingStructureEvent,matchingStructure,matchingOI,entryGrade:entry?.grade||"UNAVAILABLE"},
   missing,reasons,threshold:65,mode:"HYBRID LIVE DECISION — closed-candle evidence; not a win probability",
   levels:approved?{
    entry:signal.entry,
