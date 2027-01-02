@@ -6,7 +6,7 @@ on:
       capture_seconds:
         description: "Live public market-data capture duration (60–300 seconds)"
         required: false
-        default: "90"
+        default: "300"
   push:
     branches:
       - feature/timeframe-independent-engine
@@ -37,7 +37,7 @@ jobs:
         run: npm install --no-save ws
       - name: Capture live Delta market events (read-only)
         env:
-          CAPTURE_SECONDS: ${{ github.event.inputs.capture_seconds || '90' }}
+          CAPTURE_SECONDS: ${{ github.event.inputs.capture_seconds || '300' }}
         run: node scripts/adaptive-live-event-capture.js
       - name: Upload raw event capture and shadow decisions
         if: always()
