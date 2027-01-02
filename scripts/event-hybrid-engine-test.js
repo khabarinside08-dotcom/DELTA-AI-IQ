@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const context={window:{},globalThis:{},fetch:()=>{throw Error("not used")}};
+vm.runInNewContext(fs.readFileSync("event-hybrid-engine.js","utf8"),context);
+const e=context.window.DeltaEventHybrid;
+assert.equal(e.ker(Array.from({length:13},(_,i)=>100+i)),1);
+assert.equal(e.tradeStats([{side:"buy",size:5,price:10},{side:"sell",size:2,price:9}]).cvd,3);
+assert.equal(e.tradeStats([{side:"unknown",size:2,price:9}]).ready,false);
+assert.equal(e.priceOi([{price:100,oi:10},{price:110,oi:12}]).bias,"LONG_BUILDUP");
+assert.equal(e.priceOi([{price:100,oi:10},{price:90,oi:12}]).bias,"SHORT_BUILDUP");
+assert.equal(e.expectedValue(Array(29).fill({r:1})).ready,false);
+assert.equal(e.expectedValue(Array(30).fill({r:1})).evR,1);
+const trades=[];for(let i=0;i<60;i++)trades.push({price:100+(i%3),size:1,side:i%2?"buy":"sell"});
+assert.ok(e.natrFromTrades(trades)>0);
+console.log("Independent event-hybrid tests passed.");
