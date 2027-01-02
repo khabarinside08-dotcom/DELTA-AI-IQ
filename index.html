@@ -68,7 +68,7 @@ td b{font-size:11px}
 <body>
 <header><div class="headrow"><div><div class="brand">◆ DELTA <span>AI IQ</span></div><div class="sub">CRYPTO FUTURES INTELLIGENCE</div></div><div class="live" id="liveState">● CONNECTING</div></div></header>
 <main id="home">
-<div class="welcome"><div><h1>Market Dashboard</h1><div class="muted">Live Delta Exchange overview · 15-minute signal engine</div></div><div class="updated" id="updated">Updating live data…</div></div>
+<div class="welcome"><div><h1>Market Dashboard</h1><div class="muted">Live Delta Exchange overview · event-based hybrid engine</div></div><div class="updated" id="updated">Updating live data…</div></div>
 
 <div class="stats">
  <div class="panel"><div class="stat-label">Live Futures Contracts</div><div class="stat-value" id="contracts">--</div><div class="stat-foot">Active perpetual markets</div></div>
@@ -91,7 +91,7 @@ td b{font-size:11px}
   </div>
  </section>
  <section id="signals">
-  <div class="section-title">AI Signal Overview <small>15m closed candles</small></div>
+  <div class="section-title">AI Signal Overview <small>Event-based signals</small></div>
   <div class="panel">
    <div class="signal-counts">
     <div class="count"><b class="teal" id="longCount">--</b><span>LONG</span></div>
@@ -127,7 +127,7 @@ td b{font-size:11px}
  <div class="section-title">Platform</div>
  <div class="panel"><div class="actions"><a class="action" href="signals.html">AI Futures Scanner</a><a class="action secondary" href="README.md">Project Info</a></div><p class="muted" style="margin-bottom:0">Signals only · No automatic order execution · Real Delta Exchange market data.</p></div>
 </section>
-<p class="notice">Market sentiment is calculated from live 24-hour ticker breadth, not a price prediction. AI signals use fully closed 15-minute candles. Technical signals are not guaranteed predictions. No automatic trading or order execution.</p>
+<p class="notice">Market sentiment is calculated from live 24-hour ticker breadth, not a price prediction. AI signals use live price, OI, order-book and trade-event data without timeframe candles. Event-based signals are not guaranteed predictions. No automatic trading or order execution.</p>
 </main>
 
 <nav class="bottom-nav">
@@ -138,7 +138,18 @@ td b{font-size:11px}
  <a href="#more"><span class="nav-icon">⋯</span>More</a>
 </nav>
 
-<script src="signal-engine.js?v=20270101-6"></script>
+<script src="event-hybrid-engine.js?v=20270102-no-timeframe"></script>
+<script>
+const API="https://api.india.delta.exchange/v2";let marketData=[],marketMode="volume",scanBusy=false;
+const n=v=>Number(v)||0,fmt=v=>n(v).toLocaleString("en-US",{maximumFractionDigits:6});
+function setMarketMode(mode){marketMode=mode;renderMarkets()}
+function renderMarkets(){let rows=[...marketData];if(marketMode==="gain")rows.sort((a,b)=>b.change-a.change);else if(marketMode==="loss")rows.sort((a,b)=>a.change-b.change);else rows.sort((a,b)=>b.volume-a.volume);document.getElementById("marketRows").innerHTML=rows.slice(0,15).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.change>=0?'change-up':'change-down')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</td><td>'+fmt(x.volume)+'</td><td>'+fmt(x.oi)+'</td></tr>').join("")||'<tr><td colspan="5">No live markets available</td></tr>'}
+function renderSentiment(){const total=marketData.length||1,bull=marketData.filter(x=>x.change>0.15).length,bear=marketData.filter(x=>x.change< -0.15).length;const bp=Math.round(bull/total*100),rp=Math.round(bear/total*100),np=100-bp-rp;document.getElementById("sentimentDonut").style.setProperty("--bull",bp+"%");document.getElementById("sentimentDonut").style.setProperty("--bear",rp+"%");document.getElementById("bullPct").textContent=bp+"%";document.getElementById("bearPct").textContent=rp+"%";document.getElementById("neutralPct").textContent=np+"%";document.getElementById("sentimentTotal").textContent="100%"}
+async function loadMarkets(){const [p,t]=await Promise.all([fetch(API+"/products?contract_types=perpetual_futures&states=live&page_size=500").then(r=>r.json()),fetch(API+"/tickers?contract_types=perpetual_futures").then(r=>r.json())]);if(!p.success||!t.success)throw Error("Delta API response error");const allowed=new Set((p.result||[]).map(x=>x.symbol));marketData=(t.result||[]).filter(x=>allowed.has(x.symbol)).map(x=>({symbol:x.symbol,price:n(x.close||x.mark_price),change:n(x.mark_price_change_24h||x.price_change_24h),volume:n(x.turnover_usd||x.turnover||x.volume),oi:n(x.oi||x.open_interest)})).filter(x=>x.price>0);if(!marketData.length)throw Error("No live perpetual tickers matched");document.getElementById("contracts").textContent=marketData.length;document.getElementById("marketStatus").textContent="LIVE";document.getElementById("liveState").textContent="● LIVE DATA";const sorted=[...marketData].sort((a,b)=>b.change-a.change),g=sorted[0],l=sorted[sorted.length-1];document.getElementById("gainer").textContent=g.symbol;document.getElementById("gainerChange").textContent="+"+g.change.toFixed(2)+"% · 24h";document.getElementById("loser").textContent=l.symbol;document.getElementById("loserChange").textContent=l.change.toFixed(2)+"% · 24h";renderSentiment();renderMarkets();const top=[...marketData].sort((a,b)=>b.volume-a.volume).slice(0,5);document.getElementById("smartList").innerHTML=top.map(x=>'<div class="smart"><div><div class="coin">'+x.symbol+'</div><div class="coin-sub">Vol '+fmt(x.volume)+' · '+(x.change>=0?'+':'')+x.change.toFixed(2)+'%</div></div><div class="smart-right"><div class="side '+(x.change>=0?'teal':'red')+'">'+(x.change>=0?'BULLISH':'BEARISH')+'</div><div class="score">24H MARKET BIAS</div></div></div>').join("");document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString()}
+async function scanSignals(){if(scanBusy||!marketData.length||!window.DeltaEventHybrid)return;scanBusy=true;const top=[...marketData].sort((a,b)=>b.volume-a.volume).slice(0,10);let longs=0,shorts=0,waits=0,done=0;document.getElementById("scanInfo").textContent="Scanning live market events…";for(const item of top){try{const s=await window.DeltaEventHybrid.scan(item.symbol);if(s.side==="LONG")longs++;else if(s.side==="SHORT")shorts++;else waits++}catch(e){waits++}done++;document.getElementById("scanInfo").textContent="Event scan progress: "+done+"/"+top.length;document.getElementById("longCount").textContent=longs;document.getElementById("shortCount").textContent=shorts;document.getElementById("waitCount").textContent=waits}document.getElementById("scanInfo").textContent="Top 10 volume futures scanned · Live price, OI, order book and trade events · No candle/timeframe logic.";scanBusy=false}
+async function refresh(){try{await loadMarkets();await scanSignals()}catch(e){document.getElementById("marketStatus").textContent="API ERROR";document.getElementById("liveState").textContent="● DATA ISSUE";document.getElementById("updated").textContent=e.message}}
+refresh();setInterval(loadMarkets,30000);setInterval(scanSignals,60000);
+</script>
 <script src="oi-funding.js?v=20270101-1"></script>
 <script>
 const API="https://api.india.delta.exchange/v2";
