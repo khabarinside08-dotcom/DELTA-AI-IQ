@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const {buildEventFeatures}=require("../adaptive-event-features");
 const now=2000000;
-const trades=Array.from({length:40},(_,i)=>({timestampMs:now-40000+i*500,price:100+i*0.01,size:1+i%3}));
+const trades=Array.from({length:40},(_,i)=>({timestampMs:now-40000+i*500,price:100+i*0.01,size:1+i%3,side:i%2===0?"buy":"sell"}));
 const books=Array.from({length:8},(_,i)=>({timestampMs:now-8000+i*500,bidPrice:100.35,askPrice:100.36,bidSize:120+i*3,askSize:80}));
 const ticker=Array.from({length:10},(_,i)=>({timestampMs:now-10000+i*500,price:100+i*0.02,openInterest:10000+i*15}));
 const input={trades,books,ticker,funding:{timestampMs:now-500,rateBps:1.2}};
