@@ -1,0 +1,26 @@
+name: Hybrid Quant Feature Validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - "quant-hybrid-formulas.js"
+      - "scripts/quant-hybrid-formulas-test.js"
+      - ".github/workflows/quant-hybrid-validation.yml"
+  pull_request:
+    paths:
+      - "quant-hybrid-formulas.js"
+      - "scripts/quant-hybrid-formulas-test.js"
+      - ".github/workflows/quant-hybrid-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --check quant-hybrid-formulas.js
+      - run: node scripts/quant-hybrid-formulas-test.js
