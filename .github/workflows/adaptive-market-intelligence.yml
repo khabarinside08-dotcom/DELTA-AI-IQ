@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/adaptive-market-intelligence.js"
       - "scripts/tests/adaptive-market-intelligence.test.js"
+      - "scripts/adaptive-event-features.js"
+      - "scripts/tests/adaptive-event-features.test.js"
       - ".github/workflows/adaptive-market-intelligence.yml"
 
 permissions:
@@ -22,4 +24,4 @@ jobs:
           node-version: 20
       - name: Run deterministic unit tests
         working-directory: scripts
-        run: node tests/adaptive-market-intelligence.test.js
+        run: node tests/adaptive-market-intelligence.test.js && node tests/adaptive-event-features.test.js
