@@ -35,6 +35,7 @@ button:disabled{opacity:.5}
 .filters button[data-filter="SHORT"].active{background:#a52d45;border-color:#e34c68}
 .filters button[data-filter="WAIT"].active{background:#76591b;border-color:#c89b36}
 #results{margin-top:15px}
+#filterStatus{font-size:11px;color:#91a6c1;margin:0 0 10px}
 @media(min-width:700px){
 #results{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 }
@@ -78,6 +79,7 @@ button:disabled{opacity:.5}
  <button type="button" data-filter="SHORT" onclick="setSignalFilter('SHORT')">SHORT <span id="shortFilterCount">0</span></button>
  <button type="button" data-filter="WAIT" onclick="setSignalFilter('WAIT')">WAIT <span id="waitFilterCount">0</span></button>
 </div>
+<div id="filterStatus">Showing all scan results.</div>
 <div id="results"></div>
 
 <p class="reason">
@@ -86,8 +88,8 @@ No automatic trading or order execution.
 </p>
 </main>
 
-<script src="signal-engine.js?v=20270101-5"></script>
-<script src="oi-funding.js?v=20270101-6"></script>
+<script src="signal-engine.js?v=20270102-fix2"></script>
+<script src="oi-funding.js?v=20270102-fix2"></script>
 
 <script>
 const API="https://api.india.delta.exchange/v2";
@@ -95,16 +97,29 @@ let busy=false;
 let scanResults=[];
 let scanErrors=[];
 let activeSignalFilter="ALL";
+const JOURNAL_KEY="daiq_signal_journal_v1";
+function saveScannerJournal(results){
+ try{
+  const history=JSON.parse(localStorage.getItem(JOURNAL_KEY)||"[]");
+  history.unshift({scannedAt:new Date().toISOString(),results:results.map(x=>({symbol:x.signal.symbol,side:x.finalSide,score:x.signal.score,entry:x.signal.entry}))});
+  localStorage.setItem(JOURNAL_KEY,JSON.stringify(history.slice(0,20)));
+ }catch(e){console.warn("Journal storage unavailable",e);}
+}
 function setSignalFilter(filter){
  activeSignalFilter=filter;
  document.querySelectorAll(".filters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===filter));
  renderSignalResults();
+}
+document.querySelectorAll(".filters button").forEach(button=>{
+ button.addEventListener("click",()=>setSignalFilter(button.dataset.filter));
 }
 function renderSignalResults(){
  const selected=activeSignalFilter==="ALL"?scanResults:scanResults.filter(x=>x.finalSide===activeSignalFilter);
  const html=selected.map(x=>card(x.signal,x.oi,x.mtf,x.finalSide)).join("");
  const errors=activeSignalFilter==="ALL"?scanErrors.map(x=>"<div class=\"card\">"+x.symbol+": "+x.message+"</div>").join(""):"";
  document.getElementById("results").innerHTML=html+errors||"<div class=\"card\">No "+activeSignalFilter+" signals in this scan.</div>";
+ const total=scanResults.length;
+ document.getElementById("filterStatus").textContent=activeSignalFilter==="ALL"?"Showing all "+total+" valid results.":"Showing "+selected.length+" "+activeSignalFilter+" results out of "+total+" valid results.";
 }
 
 const fmt=n=>
@@ -281,6 +296,7 @@ async function startScan(){
  const shorts=results.filter(x=>x.finalSide==="SHORT").length;
  const waits=results.length-longs-shorts;
  scanResults=results;
+ saveScannerJournal(results);
  document.getElementById("allFilterCount").textContent=results.length+scanErrors.length;
  document.getElementById("longFilterCount").textContent=longs;
  document.getElementById("shortFilterCount").textContent=shorts;
