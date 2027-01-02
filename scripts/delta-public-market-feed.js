@@ -146,10 +146,10 @@ class DeltaPublicMarketFeed {
     if (message.type === "funding_rate") {
       const timestampMs = this._microsToMs(message.ts);
       const rate = Number(message.fr);
-      // Delta's example publishes funding_rate as a decimal fraction (e.g. 0.01 = 1%).
-      // Convert the fraction to basis points for the feature builder's rateBps contract.
+      // Delta publishes funding_rate in percent units: 0.01 means 0.01%.
+      // 0.01% equals 1 basis point, so convert percent to bps with *100.
       if (timestampMs && Number.isFinite(rate)) {
-        state.funding = { timestampMs, rateBps: rate * 10000 };
+        state.funding = { timestampMs, ratePercent: rate, rateBps: rate * 100 };
         this._emit(symbol, "funding_rate");
       }
     }
