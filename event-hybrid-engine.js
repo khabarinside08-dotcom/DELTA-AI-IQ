@@ -125,7 +125,8 @@ function decide(input){
  const oiSide=oi.bias==="LONG_BUILDUP"?"LONG":oi.bias==="SHORT_BUILDUP"?"SHORT":"WAIT";
  const natrValid=vol!==null&&vol>0.01&&vol<8;
  const aligned=direction!=="WAIT"&&direction===cvdSide&&direction===bookSide&&direction===oiSide;
- const approved=!!(ev.ready&&ev.evR>0&&k>=0.30&&natrValid&&flow.ready&&oi.ready&&depth&&aligned);
+ const candidate=!!(k>=0.30&&natrValid&&flow.ready&&oi.ready&&depth&&aligned);
+ const approved=!!(candidate&&ev.ready&&ev.evR>0);
  const side=approved?direction:"WAIT";
  const risk=ticker.price*(vol||0)/100*1.5;
  return {
@@ -135,6 +136,7 @@ function decide(input){
   metrics:{ker:k,natrPct:vol,cvd:flow.cvd,cvdRatio:flow.deltaRatio,tradeCount:flow.count,
    orderBookImbalance:depth?.ratio??null,priceOiBias:oi.bias,priceChangePct:oi.priceChangePct??null,
    oiChangePct:oi.oiChangePct??null,expectedValueR:ev.evR,evSample:ev.count},
+  candidateSide:candidate?direction:"WAIT",
   reasons:approved?["New event-based conditions aligned; signal only, no execution."]:reasons.concat([
    !aligned?"KER direction, CVD, order book and OI are not fully aligned":""
   ]).filter(Boolean),
@@ -156,10 +158,10 @@ async function scan(symbol){
  const history=rows.slice(-80);by[symbol]=history;state.symbols=by;
  state.outcomes=state.outcomes||[];updatePaper(symbol,ticker.price,state);
  const result=decide({symbol,ticker,history,trades:tradeRows,book,outcomes:state.outcomes});
- if(result.side!=="WAIT"&&!state.active?.[symbol]){
+ if(result.candidateSide!=="WAIT"&&!state.active?.[symbol]){
   state.active=state.active||{};
   const risk=ticker.price*(result.metrics.natrPct||0)/100*1.5;
-  state.active[symbol]={side:result.side,stop:result.side==="LONG"?ticker.price-risk:ticker.price+risk,target:result.target};
+  state.active[symbol]={side:result.candidateSide,stop:result.candidateSide==="LONG"?ticker.price-risk:ticker.price+risk,target:result.candidateSide==="LONG"?ticker.price+risk*1.5:ticker.price-risk*1.5};
  }
  writeStore(state);
  return result;
