@@ -1,5 +1,27 @@
-const fs=require("node:fs"),path=require("node:path");
-const out="www";fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
-for(const file of ["event-hybrid-engine.js"])fs.copyFileSync(file,path.join(out,file));
-fs.copyFileSync("signals.html",path.join(out,"index.html"));
-console.log("Prepared timeframe-free event engine web assets.");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const outputDir = "www";
+const requiredAssets = [
+  "index.html",
+  "signals.html",
+  "signal-engine.js",
+  "oi-funding.js",
+  "event-hybrid-engine.js"
+];
+
+for (const file of requiredAssets) {
+  if (!fs.existsSync(file)) {
+    throw new Error("Required Android web asset is missing: " + file);
+  }
+}
+
+fs.rmSync(outputDir, { recursive: true, force: true });
+fs.mkdirSync(outputDir, { recursive: true });
+
+for (const file of requiredAssets) {
+  fs.copyFileSync(file, path.join(outputDir, file));
+}
+
+console.log("Android web assets prepared:", requiredAssets.join(", "));
+console.log("App entry point: www/index.html");
