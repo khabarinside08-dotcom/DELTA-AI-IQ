@@ -1,4 +1,5 @@
 // Trigger audit after workflow registration.
+// Finalization note: this is an independent historical research engine, not a replay of live hybrid-decision.js.
 // BTCUSD-only historical Hybrid V2 audit. Does not touch live signals or place orders.
 const fs = require("node:fs");
 const vm = require("node:vm");
