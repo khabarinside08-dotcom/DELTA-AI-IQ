@@ -145,6 +145,31 @@ async function mapLimit(items, limit, fn) {
   } catch (e) {
     report.fatalError = e.message;
   }
+  // Diagnostic-only WAIT rejection audit. Does not alter decisions or thresholds.
+  if (report.results.length) {
+    const waits = report.results.filter(x => x.finalSide === "WAIT");
+    const reasonCounts = {};
+    for (const row of waits) {
+      for (const reason of row.hybridReasons || []) reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+    }
+    const checkCounts = {};
+    for (const key of ["allCriticalReady", "matchingTechnical", "matchingMTF", "matchingStructure", "matchingOI"]) {
+      checkCounts[key] = waits.filter(x => x.hybridChecks && x.hybridChecks[key] === true).length;
+    }
+    report.waitAudit = {
+      scope: "single live snapshot; diagnostics only; not a backtest",
+      waitCount: waits.length,
+      reasonCounts: Object.entries(reasonCounts).sort((a,b) => b[1]-a[1]).map(([reason,count]) => ({reason,count})),
+      gatePassCounts: checkCounts,
+      symbols: waits.map(x => ({
+        symbol:x.symbol, technicalSide:x.technicalSide,
+        bullishEvidence:x.bullishEvidence, bearishEvidence:x.bearishEvidence, scoreGap:x.scoreGap,
+        mtf:x.mtf, oi:x.oi, structure:x.structure, entryGrade:x.entryGrade,
+        entryDiagnostics:x.entryDiagnostics, checks:x.hybridChecks, reasons:x.hybridReasons, errors:x.errors
+      }))
+    };
+    console.log("WAIT_REJECTION_AUDIT=" + JSON.stringify(report.waitAudit));
+  }
   report.completedAt = new Date().toISOString();
   fs.mkdirSync("artifacts", { recursive: true });
   fs.writeFileSync(path.join("artifacts", "delta-live-scan-report.json"), JSON.stringify(report, null, 2));
