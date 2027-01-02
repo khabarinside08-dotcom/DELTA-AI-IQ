@@ -51,11 +51,12 @@ function analyze(signal,oi,mtf,structure,entry){
  else if(bias==="BEARISH CONFIRMATION")bear.oi=WEIGHTS.oi;
  else reasons.push("Price/OI pattern does not confirm fresh directional positioning");
 
- const entryReady=!!entry&&entry.status!=="NO SETUP"&&entry.status!=="UNAVAILABLE";
- if(!entryReady)missing.push("Entry quality unavailable");
- else if(entry.grade==="BETTER")add(entry.side,"entry",WEIGHTS.entry);
- else if(entry.grade==="WATCH")add(entry.side,"entry",7);
- else reasons.push("Entry quality grade is LOW; no entry points awarded");
+ const entryApplicable=signal?.side==="LONG"||signal?.side==="SHORT";
+ const entryReady=!entryApplicable||(!!entry&&entry.status!=="NO SETUP"&&entry.status!=="UNAVAILABLE");
+ if(entryApplicable&&!entryReady)missing.push("Entry quality unavailable");
+ else if(entryApplicable&&entry.grade==="BETTER")add(entry.side,"entry",WEIGHTS.entry);
+ else if(entryApplicable&&entry.grade==="WATCH")add(entry.side,"entry",7);
+ else if(entryApplicable)reasons.push("Entry quality grade is LOW; no entry points awarded");
 
  const bullTotal=round(Object.values(bull).reduce((a,b)=>a+b,0));
  const bearTotal=round(Object.values(bear).reduce((a,b)=>a+b,0));
