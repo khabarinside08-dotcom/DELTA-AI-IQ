@@ -13,6 +13,7 @@ assert.ok(ready.snapshot.features.marketStructure>=-1&&ready.snapshot.features.m
 assert.ok(ready.snapshot.features.momentum>=-1&&ready.snapshot.features.momentum<=1);
 assert.ok(ready.snapshot.features.volumeImbalance>0);
 assert.ok(ready.snapshot.features.openInterest>0);
+assert.equal(ready.snapshot.features.fundingPositionBias,0,"unverified funding units must not influence direction");
 assert.ok(ready.snapshot.microstructure.spreadBps<25);
 assert.equal(buildEventFeatures({...input,trades:trades.slice(0,10)},{nowMs:now}).reason,"INSUFFICIENT_EVENT_COVERAGE");
 assert.equal(buildEventFeatures(input,{nowMs:now+300000}).reason,"STALE_OR_FUTURE_EVENT_DATA");
