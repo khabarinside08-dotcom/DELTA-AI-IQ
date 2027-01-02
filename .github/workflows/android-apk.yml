@@ -6,6 +6,7 @@ on:
     paths:
       - "event-hybrid-engine.js"
       - "signals.html"
+      - "index.html"
       - "package.json"
       - "capacitor.config.json"
       - "scripts/build-web.js"
