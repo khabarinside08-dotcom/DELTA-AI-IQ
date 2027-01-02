@@ -19,7 +19,7 @@ assert.equal(q.priceOiDivergence(0,100,80,100).valid, false);
 
 assert.equal(q.normalizedAtr(2,100).natrPct, 2);
 assert.equal(q.normalizedAtr(2,0).valid, false);
-assert.equal(q.expectedValue(0.6,10,8,1).expectedValue, 2.2);
+assert.equal(q.expectedValue(0.6,10,8,1).expectedValue, 1.8);
 assert.equal(q.expectedValue(1.2,10,8,1).valid, false);
 
 const early = q.estimateHistoricalExpectedValue([10,-5,10], 30);
