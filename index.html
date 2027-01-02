@@ -1,80 +1,229 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#071321"><title>DELTA AI IQ — Trading Intelligence</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071426">
+<title>DELTA AI IQ | Dashboard</title>
 <style>
-:root{--bg:#071321;--surface:#0d1e30;--card:#10263b;--line:#1e3a52;--txt:#edf5ff;--muted:#8296aa;--teal:#20d6a4;--red:#ff6377;--gold:#f5c86a;--blue:#6ba9ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px Inter,system-ui,Arial;padding-bottom:82px}
-header{position:sticky;top:0;z-index:5;background:#0a1b2d;border-bottom:1px solid var(--line);padding:13px 16px}
-.head{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:900;letter-spacing:.4px;font-size:19px;color:var(--teal)}.brand span{color:#fff}.sub{font-size:9px;letter-spacing:1.6px;color:var(--muted);margin-top:3px}
-.status{border:1px solid #24614f;color:var(--teal);background:#0b302a;border-radius:30px;padding:7px 10px;font-size:10px;font-weight:800}
-main{max-width:1180px;margin:auto;padding:18px 14px}.welcome{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:5px 0 17px}h1{font-size:22px;margin:0 0 5px}.muted{color:var(--muted);font-size:11px;line-height:1.5}.time{text-align:right;font-size:10px;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{background:linear-gradient(145deg,#112940,#0d2033);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.label{font-size:9px;letter-spacing:1px;color:var(--muted);font-weight:800;text-transform:uppercase}.value{font-size:23px;font-weight:850;margin-top:8px}.teal{color:var(--teal)}.red{color:var(--red)}.gold{color:var(--gold)}
-.section{margin-top:21px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}.section-head h2{font-size:14px;margin:0}.section-head small{font-size:10px;color:var(--muted)}
-.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.feature{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:13px;min-height:112px}.feature .ico{font-size:20px}.feature b{display:block;margin:8px 0 4px;font-size:12px}.feature p{font-size:10px;color:var(--muted);line-height:1.45;margin:0}
-.bar{height:7px;background:#1c3449;border-radius:8px;overflow:hidden;margin-top:12px}.bar span{display:block;height:100%;background:var(--teal);width:0}
-.pills{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.pill,button{border:1px solid #29465f;border-radius:9px;background:#142b41;color:#dbeaff;padding:9px 12px;font-size:10px;font-weight:800;white-space:nowrap}.pill.active,button.primary{background:#0b493d;border-color:#1b8168;color:var(--teal)}
-table{border-collapse:collapse;width:100%;min-width:570px}th,td{padding:11px 10px;text-align:left;border-bottom:1px solid #1d344a;font-size:10px;white-space:nowrap}th{font-size:9px;color:var(--muted);letter-spacing:.7px}.tablebox{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.coinlist{display:grid;gap:8px}.coinrow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:11px}.coinrow b{font-size:12px}.coinrow small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.side{font-size:10px;font-weight:900}
-.nav{position:fixed;bottom:0;left:0;right:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);background:#091a2b;border-top:1px solid var(--line);padding:8px 5px calc(8px + env(safe-area-inset-bottom))}.nav a{text-align:center;text-decoration:none;color:var(--muted);font-size:9px;font-weight:700;padding:5px 1px}.nav a.active{color:var(--teal)}.nav i{display:block;font-style:normal;font-size:17px;margin-bottom:3px}
-.note{font-size:10px;color:var(--muted);line-height:1.6;margin:18px 2px}.hidden{display:none!important}
-@media(min-width:720px){main{padding:24px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}}
-@media(max-width:360px){h1{font-size:19px}.value{font-size:20px}.card{padding:11px}}
-</style></head>
+:root{--bg:#071426;--panel:#10243B;--panel2:#0b1c30;--line:#203b56;--teal:#24D6A5;--red:#FF596B;--muted:#8994A6;--white:#F4F7FC;--yellow:#FFD166}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,Arial,sans-serif;padding-bottom:82px}
+header{padding:17px 16px 14px;background:linear-gradient(135deg,#102943,#0b1b30);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.headrow{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:21px;font-weight:900;letter-spacing:.3px;color:var(--teal)}
+.brand span{color:#fff}
+.sub{font-size:10px;letter-spacing:1.3px;color:var(--muted);margin-top:4px}
+.live{font-size:10px;font-weight:800;letter-spacing:.6px;color:var(--teal);border:1px solid #1c806a;background:#0c342f;padding:7px 10px;border-radius:20px}
+main{max-width:1180px;margin:auto;padding:17px 14px}
+.welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 16px}
+h1{font-size:22px;margin:0 0 5px}
+.muted{font-size:11px;color:var(--muted);line-height:1.5}
+.updated{font-size:10px;color:var(--muted);text-align:right}
+.section-title{font-size:14px;font-weight:800;margin:22px 0 11px;display:flex;justify-content:space-between;align-items:center}
+.section-title small{font-size:10px;color:var(--muted);font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;min-width:0;box-shadow:0 5px 18px #020b1640}
+.stat-label{font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase}
+.stat-value{font-size:23px;font-weight:850;margin-top:8px;letter-spacing:-.5px}
+.stat-foot{font-size:10px;color:var(--muted);margin-top:5px}
+.teal{color:var(--teal)}.red{color:var(--red)}.grey{color:var(--muted)}.yellow{color:var(--yellow)}
+.sentiment-layout{display:flex;align-items:center;gap:18px}
+.donut{width:124px;height:124px;flex:0 0 124px;border-radius:50%;position:relative;background:conic-gradient(var(--teal) 0% var(--bull),var(--red) var(--bull) calc(var(--bull) + var(--bear)),var(--muted) calc(var(--bull) + var(--bear)) 100%)}
+.donut:after{content:"";position:absolute;inset:13px;border-radius:50%;background:var(--panel)}
+.donut-center{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-center b{font-size:21px}.donut-center span{font-size:9px;color:var(--muted);margin-top:2px}
+.legend{display:grid;gap:11px;flex:1}
+.legend-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+.legend-name{display:flex;align-items:center;gap:7px;color:#dce6f2}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.bull{background:var(--teal)}.dot.bear{background:var(--red)}.dot.neutral{background:var(--muted)}
+.signal-counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.count{background:var(--panel2);border-radius:11px;padding:12px 9px;text-align:center}
+.count b{font-size:21px;display:block}.count span{font-size:9px;letter-spacing:.7px;color:var(--muted);font-weight:700}
+.smart-list{display:grid;gap:9px}
+.smart{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--panel2);border:1px solid #1c354e;border-radius:11px;padding:12px}
+.coin{font-size:12px;font-weight:800}.coin-sub{font-size:10px;color:var(--muted);margin-top:4px}
+.smart-right{text-align:right}.side{font-size:10px;font-weight:900;letter-spacing:.5px}.score{font-size:10px;color:var(--muted);margin-top:5px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:570px}
+th,td{padding:12px 11px;text-align:left;border-bottom:1px solid #20364d;font-size:10px;white-space:nowrap}
+th{color:var(--muted);font-size:9px;letter-spacing:.7px}
+td b{font-size:11px}
+.change-up{color:var(--teal)}.change-down{color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.action{display:inline-block;text-decoration:none;background:#0d3b39;color:var(--teal);border:1px solid #176b5a;padding:11px 14px;border-radius:10px;font-size:11px;font-weight:800}
+.action.secondary{background:#142b43;color:#dce7f5;border-color:#29435d}
+.notice{font-size:10px;color:var(--muted);line-height:1.6;margin:18px 2px}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:#0b1b2d;border-top:1px solid #29415a;padding:8px max(10px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr)}
+.bottom-nav a{color:var(--muted);text-decoration:none;text-align:center;font-size:9px;font-weight:700;padding:5px 2px}
+.bottom-nav a.active{color:var(--teal)}
+.nav-icon{display:block;font-size:17px;margin-bottom:4px}
+.error{color:var(--yellow);font-size:11px;line-height:1.5}
+@media(min-width:700px){main{padding:24px}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.overview-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:13px}.smart-list{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-list .smart{min-height:65px}}
+@media(max-width:360px){.sentiment-layout{gap:11px}.donut{width:108px;height:108px;flex-basis:108px}.stat-value{font-size:21px}}
+</style>
+</head>
 <body>
-<header><div class="head"><div><div class="brand">◆ DELTA <span>AI IQ</span></div><div class="sub">AI CRYPTO FUTURES INTELLIGENCE</div></div><div class="status" id="connection">● CONNECTING</div></div></header>
-<main>
-<div class="welcome"><div><h1>Trading Intelligence</h1><div class="muted">Delta Exchange · Live market analytics · Signal-only platform</div></div><div class="time" id="updated">Waiting for live data</div></div>
-<section class="grid">
- <div class="card"><div class="label">Live Perpetual Markets</div><div class="value" id="marketCount">—</div><div class="muted">Real contracts detected</div></div>
- <div class="card"><div class="label">Scanned by AI</div><div class="value" id="scanned">—</div><div class="muted">Top 50 by turnover</div></div>
- <div class="card"><div class="label">Market Leaders</div><div class="value teal" id="longCount">—</div><div class="muted">LONG signals</div></div>
- <div class="card"><div class="label">Market Shorts</div><div class="value red" id="shortCount">—</div><div class="muted">SHORT signals</div></div>
+<header><div class="headrow"><div><div class="brand">◆ DELTA <span>AI IQ</span></div><div class="sub">CRYPTO FUTURES INTELLIGENCE</div></div><div class="live" id="liveState">● CONNECTING</div></div></header>
+<main id="home">
+<div class="welcome"><div><h1>Market Dashboard</h1><div class="muted">Live Delta Exchange overview · 15-minute signal engine</div></div><div class="updated" id="updated">Updating live data…</div></div>
+
+<div class="stats">
+ <div class="panel"><div class="stat-label">Live Futures Contracts</div><div class="stat-value" id="contracts">--</div><div class="stat-foot">Active perpetual markets</div></div>
+ <div class="panel"><div class="stat-label">Market Status</div><div class="stat-value teal" id="marketStatus">CONNECTING</div><div class="stat-foot">Delta Exchange API</div></div>
+ <div class="panel"><div class="stat-label">Top Gainer</div><div class="stat-value teal" id="gainer">--</div><div class="stat-foot" id="gainerChange">24h performance</div></div>
+ <div class="panel"><div class="stat-label">Top Loser</div><div class="stat-value red" id="loser">--</div><div class="stat-foot" id="loserChange">24h performance</div></div>
+</div>
+
+<div class="overview-grid">
+ <section id="sentiment">
+  <div class="section-title">Market Sentiment <small>24h ticker breadth</small></div>
+  <div class="panel sentiment-layout">
+   <div class="donut" id="sentimentDonut" style="--bull:0%;--bear:0%"><div class="donut-center"><b id="sentimentTotal">100%</b><span>MARKET BIAS</span></div></div>
+   <div class="legend">
+    <div class="legend-row"><span class="legend-name"><i class="dot bull"></i>Bullish</span><b class="teal" id="bullPct">--%</b></div>
+    <div class="legend-row"><span class="legend-name"><i class="dot bear"></i>Bearish</span><b class="red" id="bearPct">--%</b></div>
+    <div class="legend-row"><span class="legend-name"><i class="dot neutral"></i>Neutral</span><b class="grey" id="neutralPct">--%</b></div>
+    <div class="muted">Bullish + Bearish + Neutral = 100%</div>
+   </div>
+  </div>
+ </section>
+ <section id="signals">
+  <div class="section-title">AI Signal Overview <small>15m closed candles</small></div>
+  <div class="panel">
+   <div class="signal-counts">
+    <div class="count"><b class="teal" id="longCount">--</b><span>LONG</span></div>
+    <div class="count"><b class="red" id="shortCount">--</b><span>SHORT</span></div>
+    <div class="count"><b class="grey" id="waitCount">--</b><span>WAIT</span></div>
+   </div>
+   <div class="muted" id="scanInfo" style="margin-top:12px">Signal scan is starting…</div>
+   <div style="margin-top:13px"><a class="action" href="signals.html">Open AI Scanner →</a></div>
+  </div>
+ </section>
+</div>
+
+<section id="smart">
+ <div class="section-title">Top Smart Futures <small>Top volume candidates</small></div>
+ <div class="smart-list" id="smartList"><div class="panel muted">Loading live futures…</div></div>
 </section>
-<div class="layout">
-<div>
-<section class="section"><div class="section-head"><h2>AI Trading Suite</h2><small>ROEIQ-inspired feature layout</small></div>
-<div class="feature-grid">
- <div class="feature"><div class="ico">◈</div><b>AI Coin Picks</b><p>Find leading futures contracts using live turnover, price/OI, trade flow and order-book signals.</p></div>
- <div class="feature"><div class="ico">⌁</div><b>Options AI</b><p>Options analytics module. Enabled only when verified Delta options-chain fields are available.</p></div>
- <div class="feature"><div class="ico">⇧</div><b>EPM Analytics</b><p>Expected premium-move workspace. Requires validated option premium and volatility inputs.</p></div>
- <div class="feature"><div class="ico">▤</div><b>Advanced Market IQ</b><p>Live bid/ask depth, open interest, funding and trade-flow coverage.</p></div>
- <div class="feature"><div class="ico">⌗</div><b>Chart AI</b><p>Live price and event context. No legacy timeframe or indicator formulas are used by the new engine.</p></div>
- <div class="feature"><div class="ico">◷</div><b>Performance IQ</b><p>Signal history and paper outcome tracking. Live-money performance is not assumed.</p></div>
-</div></section>
-<section class="section"><div class="section-head"><h2>AI Coin Picks — Top Opportunities</h2><small id="pickInfo">Live scan</small></div><div class="coinlist" id="picks"><div class="card muted">Connecting to Delta Exchange…</div></div></section>
-</div>
-<div>
-<section class="section"><div class="section-head"><h2>Market Breadth</h2><small>24h ticker movement</small></div><div class="card">
- <div style="display:flex;justify-content:space-between"><span class="muted">Bullish markets</span><b class="teal" id="bullPct">—</b></div><div class="bar"><span id="bullBar"></span></div>
- <div style="display:flex;justify-content:space-between;margin-top:13px"><span class="muted">Bearish markets</span><b class="red" id="bearPct">—</b></div><div class="bar"><span id="bearBar" style="background:var(--red)"></span></div>
- <div style="display:flex;justify-content:space-between;margin-top:13px"><span class="muted">Neutral markets</span><b id="neutralPct">—</b></div>
- </div></section>
-<section class="section"><div class="section-head"><h2>Signal Distribution</h2><small>Event Hybrid Engine</small></div><div class="card">
- <div style="display:flex;justify-content:space-between"><span class="muted">LONG</span><b class="teal" id="longN">—</b></div>
- <div style="display:flex;justify-content:space-between;margin-top:10px"><span class="muted">SHORT</span><b class="red" id="shortN">—</b></div>
- <div style="display:flex;justify-content:space-between;margin-top:10px"><span class="muted">WAIT</span><b class="gold" id="waitN">—</b></div>
- <div class="muted" id="scanStatus" style="margin-top:13px">Waiting for scan…</div><div style="margin-top:12px"><button class="primary" onclick="runScan()">Run 50-Coin Scan</button></div>
- </div></section>
-</div>
-</div>
-<section class="section"><div class="section-head"><h2>Live Futures Market</h2><small>Real ticker feed · no sample values</small></div>
-<div class="pills"><button class="pill active" onclick="sortMode('volume',this)">Top Volume</button><button class="pill" onclick="sortMode('gain',this)">Top Gainers</button><button class="pill" onclick="sortMode('loss',this)">Top Losers</button></div>
-<div class="tablebox"><table><thead><tr><th>CONTRACT</th><th>LAST PRICE</th><th>24H CHANGE</th><th>TURNOVER</th><th>OPEN INTEREST</th></tr></thead><tbody id="marketRows"><tr><td colspan="5">Loading live market data…</td></tr></tbody></table></div></section>
-<section class="section"><div class="section-head"><h2>Signal Journal</h2><small>Local paper log</small></div><div class="card"><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><div class="label">Recorded</div><div class="value" id="journalCount">0</div></div><div><div class="label">Wins</div><div class="value teal" id="wins">—</div></div><div><div class="label">Losses</div><div class="value red" id="losses">—</div></div></div><div class="muted" style="margin-top:10px">Only actual recorded paper outcomes will be displayed. No fabricated win rate or P&amp;L.</div></div></section>
-<p class="note">Read-only market intelligence. No automatic trading or order placement. The new Market Event Hybrid Engine is independent of the old candle/timeframe formula family. Exact ROEIQ proprietary formulas are not public; this platform uses independently implemented, auditable calculations and will not claim to reproduce undisclosed formulas. Options AI and EPM remain unavailable until their required Delta market data and calculation inputs are verified.</p>
+
+<section id="markets">
+ <div class="section-title">Market Movers <small>Live 24h data</small></div>
+ <div class="actions" style="margin-bottom:10px">
+  <a class="action" href="#markets" onclick="setMarketMode('volume')">Top Volume</a>
+  <a class="action secondary" href="#markets" onclick="setMarketMode('gain')">Gainers</a>
+  <a class="action secondary" href="#markets" onclick="setMarketMode('loss')">Losers</a>
+ </div>
+ <div class="table-wrap"><table><thead><tr><th>CONTRACT</th><th>LAST PRICE</th><th>24H CHANGE</th><th>VOLUME</th><th>OPEN INTEREST</th></tr></thead><tbody id="marketRows"><tr><td colspan="5">Loading live market data…</td></tr></tbody></table></div>
+</section>
+
+<section id="journal">
+ <div class="section-title">Signal Journal <small>Performance tracking</small></div>
+ <div class="panel"><div class="muted">Your signal history and outcome tracking will be shown here when journal records are connected.</div></div>
+</section>
+<section id="more">
+ <div class="section-title">Platform</div>
+ <div class="panel"><div class="actions"><a class="action" href="signals.html">AI Futures Scanner</a><a class="action secondary" href="README.md">Project Info</a></div><p class="muted" style="margin-bottom:0">Signals only · No automatic order execution · Real Delta Exchange market data.</p></div>
+</section>
+<p class="notice">Market sentiment is calculated from live 24-hour ticker breadth, not a price prediction. AI signals use fully closed 15-minute candles. Technical signals are not guaranteed predictions. No automatic trading or order execution.</p>
 </main>
-<nav class="nav"><a class="active" href="#"><i>⌂</i>Home</a><a href="signals.html"><i>⌁</i>AI Picks</a><a href="#markets"><i>▤</i>Markets</a><a href="#journal"><i>◷</i>Journal</a><a href="#suite"><i>✧</i>AI Suite</a></nav>
-<script src="event-hybrid-engine.js?v=20270102-suite"></script>
+
+<nav class="bottom-nav">
+ <a class="active" href="#home"><span class="nav-icon">⌂</span>Home</a>
+ <a href="signals.html"><span class="nav-icon">⌁</span>Scanner</a>
+ <a href="#markets"><span class="nav-icon">▤</span>Markets</a>
+ <a href="#journal"><span class="nav-icon">◷</span>Journal</a>
+ <a href="#more"><span class="nav-icon">⋯</span>More</a>
+</nav>
+
+<script src="signal-engine.js?v=20270101-6"></script>
+<script src="oi-funding.js?v=20270101-1"></script>
 <script>
-const API='https://api.india.delta.exchange/v2';let markets=[],mode='volume',busy=false;
-const num=x=>{const n=Number(x);return Number.isFinite(n)?n:0},firstNum=(o,keys)=>{for(const k of keys){if(o[k]!==undefined&&o[k]!==null&&o[k]!=='' ){const n=Number(o[k]);if(Number.isFinite(n))return n}}return 0},fmt=x=>num(x).toLocaleString('en-US',{maximumFractionDigits:6});
-async function api(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw Error('Delta API HTTP '+r.status);const j=await r.json();if(!j.success)throw Error('Delta API returned unsuccessful response');return j.result}
-function renderMarkets(){let a=[...markets];if(mode==='gain')a.sort((x,y)=>y.change-x.change);else if(mode==='loss')a.sort((x,y)=>x.change-y.change);else a.sort((x,y)=>y.volume-x.volume);document.getElementById('marketRows').innerHTML=a.slice(0,50).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.change>=0?'teal':'red')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</td><td>'+fmt(x.volume)+'</td><td>'+fmt(x.oi)+'</td></tr>').join('')}
-function sortMode(m,b){mode=m;document.querySelectorAll('.pill').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderMarkets()}
-async function loadMarket(){const [p,t]=await Promise.all([api('/products?contract_types=perpetual_futures&states=live&page_size=500'),api('/tickers?contract_types=perpetual_futures')]);const allowed=new Set((p||[]).map(x=>x.symbol));markets=(t||[]).filter(x=>allowed.has(x.symbol)).map(x=>({symbol:x.symbol,price:num(x.mark_price)||num(x.close)||num(x.last_price),change:firstNum(x,['mark_price_change_24h','price_change_24h']),volume:num(x.turnover_usd)||num(x.turnover)||num(x.volume),oi:num(x.open_interest)||num(x.oi),funding:x.funding_rate===undefined?null:num(x.funding_rate)})).filter(x=>x.price>0);if(!markets.length)throw Error('No matched live perpetual ticker records');document.getElementById('marketCount').textContent=markets.length;document.getElementById('connection').textContent='● LIVE DELTA DATA';const n=markets.length,b=markets.filter(x=>x.change>.15).length,s=markets.filter(x=>x.change<-.15).length,neu=n-b-s;document.getElementById('bullPct').textContent=(b/n*100).toFixed(1)+'%';document.getElementById('bearPct').textContent=(s/n*100).toFixed(1)+'%';document.getElementById('neutralPct').textContent=(neu/n*100).toFixed(1)+'%';document.getElementById('bullBar').style.width=(b/n*100)+'%';document.getElementById('bearBar').style.width=(s/n*100)+'%';renderMarkets();document.getElementById('updated').textContent='Updated '+new Date().toLocaleTimeString()}
-async function runScan(){if(busy||!markets.length)return;busy=true;const status=document.getElementById('scanStatus'),top=[...markets].sort((a,b)=>b.volume-a.volume).slice(0,50);let results=[];document.getElementById('scanned').textContent='0';status.textContent='Scanning 50 contracts…';for(let i=0;i<top.length;i++){status.textContent='Scanning '+top[i].symbol+' ('+(i+1)+'/50)';try{results.push(await window.DeltaEventHybrid.scan(top[i].symbol))}catch(e){results.push({symbol:top[i].symbol,side:'WAIT',reasons:['Live event data unavailable: '+e.message]})}document.getElementById('scanned').textContent=i+1}const longs=results.filter(x=>x.side==='LONG'),shorts=results.filter(x=>x.side==='SHORT'),waits=results.filter(x=>x.side==='WAIT');document.getElementById('longCount').textContent=longs.length;document.getElementById('shortCount').textContent=shorts.length;document.getElementById('longN').textContent=longs.length;document.getElementById('shortN').textContent=shorts.length;document.getElementById('waitN').textContent=waits.length;results.sort((a,b)=>(b.metrics?.ker||0)-(a.metrics?.ker||0));document.getElementById('picks').innerHTML=results.slice(0,10).map(x=>'<div class="coinrow"><div><b>'+x.symbol+'</b><small>'+(x.reasons||[]).slice(0,2).join(' · ')+'</small></div><div class="side '+(x.side==='LONG'?'teal':x.side==='SHORT'?'red':'gold')+'">'+x.side+'</div></div>').join('');document.getElementById('pickInfo').textContent='Top 10 shown · '+results.length+' scanned';status.textContent='Scan complete · '+results.length+' contracts · signals are not guaranteed predictions';busy=false}
-function journal(){try{const s=JSON.parse(localStorage.getItem('delta-ai-iq-event-engine-v1')||'{}'),a=s.outcomes||[];document.getElementById('journalCount').textContent=a.length;document.getElementById('wins').textContent=a.filter(x=>x.r>0).length;document.getElementById('losses').textContent=a.filter(x=>x.r<0).length}catch(e){}}
-async function boot(){try{await loadMarket();await runScan();journal()}catch(e){document.getElementById('connection').textContent='● DATA ERROR';document.getElementById('scanStatus').textContent=e.message}}boot();setInterval(()=>loadMarket().catch(()=>{}),30000);setInterval(()=>{if(!busy&&markets.length)runScan()},300000);setInterval(journal,30000);
-</script></body></html>
+const API="https://api.india.delta.exchange/v2";
+let marketData=[],marketMode="volume",scanBusy=false;
+const n=v=>Number(v)||0;
+const fmt=v=>n(v).toLocaleString("en-US",{maximumFractionDigits:6});
+function setMarketMode(mode){marketMode=mode;renderMarkets()}
+function renderMarkets(){
+ let rows=[...marketData];
+ if(marketMode==="gain")rows.sort((a,b)=>b.change-a.change);
+ else if(marketMode==="loss")rows.sort((a,b)=>a.change-b.change);
+ else rows.sort((a,b)=>b.volume-a.volume);
+ document.getElementById("marketRows").innerHTML=rows.slice(0,15).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.change>=0?'change-up':'change-down')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</td><td>'+fmt(x.volume)+'</td><td>'+fmt(x.oi)+'</td></tr>').join("")||'<tr><td colspan="5">No live markets available</td></tr>';
+}
+function renderSentiment(){
+ const total=marketData.length||1;
+ const bull=marketData.filter(x=>x.change>0.15).length;
+ const bear=marketData.filter(x=>x.change< -0.15).length;
+ const neutral=total-bull-bear;
+ const bp=Math.round(bull/total*100),rp=Math.round(bear/total*100),np=100-bp-rp;
+ document.getElementById("sentimentDonut").style.setProperty("--bull",bp+"%");
+ document.getElementById("sentimentDonut").style.setProperty("--bear",rp+"%");
+ document.getElementById("bullPct").textContent=bp+"%";
+ document.getElementById("bearPct").textContent=rp+"%";
+ document.getElementById("neutralPct").textContent=np+"%";
+ document.getElementById("sentimentTotal").textContent="100%";
+}
+async function loadMarkets(){
+ const [p,t]=await Promise.all([
+  fetch(API+"/products?contract_types=perpetual_futures&states=live&page_size=500").then(r=>r.json()),
+  fetch(API+"/tickers?contract_types=perpetual_futures").then(r=>r.json())
+ ]);
+ if(!p.success||!t.success)throw Error("Delta API response error");
+ const allowed=new Set((p.result||[]).map(x=>x.symbol));
+ marketData=(t.result||[]).filter(x=>allowed.has(x.symbol)).map(x=>({
+  symbol:x.symbol,price:n(x.close||x.mark_price),change:n(x.mark_price_change_24h||x.price_change_24h),
+  volume:n(x.turnover_usd||x.turnover||x.volume),oi:n(x.oi||x.open_interest)
+ })).filter(x=>x.price>0);
+ if(!marketData.length)throw Error("No live perpetual tickers matched");
+ document.getElementById("contracts").textContent=marketData.length;
+ document.getElementById("marketStatus").textContent="LIVE";
+ document.getElementById("liveState").textContent="● LIVE DATA";
+ const sorted=[...marketData].sort((a,b)=>b.change-a.change),g=sorted[0],l=sorted[sorted.length-1];
+ document.getElementById("gainer").textContent=g.symbol;
+ document.getElementById("gainerChange").textContent="+"+g.change.toFixed(2)+"% · 24h";
+ document.getElementById("loser").textContent=l.symbol;
+ document.getElementById("loserChange").textContent=l.change.toFixed(2)+"% · 24h";
+ renderSentiment();renderMarkets();
+ const top=[...marketData].sort((a,b)=>b.volume-a.volume).slice(0,5);
+ document.getElementById("smartList").innerHTML=top.map(x=>'<div class="smart"><div><div class="coin">'+x.symbol+'</div><div class="coin-sub">Vol '+fmt(x.volume)+' · '+(x.change>=0?'+':'')+x.change.toFixed(2)+'%</div></div><div class="smart-right"><div class="side '+(x.change>=0?'teal':'red')+'">'+(x.change>=0?'BULLISH':'BEARISH')+'</div><div class="score">24H MARKET BIAS</div></div></div>').join("");
+ document.getElementById("updated").textContent="Updated "+new Date().toLocaleTimeString();
+}
+async function scanSignals(){
+ if(scanBusy||!marketData.length||!window.DeltaSignalEngine)return;
+ scanBusy=true;
+ const top=[...marketData].sort((a,b)=>b.volume-a.volume).slice(0,50);
+ let longs=0,shorts=0,waits=0,done=0;
+ document.getElementById("scanInfo").textContent="Scanning top 50 volume futures…";
+ for(const item of top){
+  try{
+   const s=await window.DeltaSignalEngine.getSignal(item.symbol);
+   const oi=await window.DeltaOIFunding.getAnalysis(item.symbol);
+   const bias=oi?.interpretation?.bias||"UNAVAILABLE";
+   const finalSide=
+    bias==="BULLISH CONFIRMATION" && s.side==="LONG" ? "LONG" :
+    bias==="BEARISH CONFIRMATION" && s.side==="SHORT" ? "SHORT" :
+    "WAIT";
+   if(finalSide==="LONG")longs++;else if(finalSide==="SHORT")shorts++;else waits++;
+  }catch(e){waits++;}
+  done++;
+  document.getElementById("scanInfo").textContent="15m scan progress: "+done+"/"+top.length;
+  document.getElementById("longCount").textContent=longs;
+  document.getElementById("shortCount").textContent=shorts;
+  document.getElementById("waitCount").textContent=waits;
+ }
+ document.getElementById("scanInfo").textContent="Top 50 volume futures scanned · Closed 15m candles · Refreshes every 15 minutes.";
+ scanBusy=false;
+}
+async function refresh(){
+ try{await loadMarkets();await scanSignals();}
+ catch(e){document.getElementById("marketStatus").textContent="API ERROR";document.getElementById("liveState").textContent="● DATA ISSUE";document.getElementById("updated").textContent=e.message;}
+}
+refresh();
+setInterval(loadMarkets,30000);
+setInterval(scanSignals,15*60*1000);
+</script>
+</body>
+</html>
