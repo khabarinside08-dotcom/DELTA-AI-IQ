@@ -135,13 +135,13 @@ td b{font-size:11px}
  <div class="panel">
   <div class="signal-counts">
    <div class="count"><b class="teal">LIVE</b><span>MARKET DATA</span></div>
-   <div class="count"><b>15m</b><span>PRIMARY SIGNAL</span></div>
+   <div class="count"><b>6H + 1H + 15m</b><span>TREND CONFIRMATION</span></div>
    <div class="count"><b>50</b><span>VOLUME SCAN</span></div>
   </div>
   <div class="section-title" style="margin-top:15px">Platform Information</div>
   <div class="legend">
    <div class="legend-row"><span class="legend-name">Market data</span><b>Delta Exchange public API</b></div>
-   <div class="legend-row"><span class="legend-name">Signal timeframe</span><b>Closed 15-minute candles</b></div>
+   <div class="legend-row"><span class="legend-name">Signal timeframe</span><b>6H observed · 1H check · 15m trigger</b></div>
    <div class="legend-row"><span class="legend-name">Confirmation</span><b>Open Interest + Funding</b></div>
    <div class="legend-row"><span class="legend-name">Scan universe</span><b>Top 50 by 24h turnover</b></div>
    <div class="legend-row"><span class="legend-name">Execution mode</span><b class="teal">Read-only · No auto trading</b></div>
@@ -163,8 +163,8 @@ td b{font-size:11px}
  <a href="#more"><span class="nav-icon">⋯</span>More</a>
 </nav>
 
-<script src="signal-engine.js?v=20270102-fix2"></script>
-<script src="oi-funding.js?v=20270102-fix2"></script>
+<script src="signal-engine.js?v=20270102-6h1h15m"></script>
+<script src="oi-funding.js?v=20270102-6h1h15m"></script>
 <script>
 const API="https://api.india.delta.exchange/v2";
 let marketData=[],marketMode="volume",scanBusy=false;
@@ -247,12 +247,13 @@ async function scanSignals(){
  document.getElementById("scanInfo").textContent="Scanning top 50 volume futures…";
  for(const item of top){
   try{
-   const s=await window.DeltaSignalEngine.getSignal(item.symbol);
+   const mtf=await window.DeltaSignalEngine.getMultiTimeframeSignal(item.symbol);
+   const s=mtf.signal;
    const oi=await window.DeltaOIFunding.getAnalysis(item.symbol);
    const bias=oi?.interpretation?.bias||"UNAVAILABLE";
    const finalSide=
-    bias==="BULLISH CONFIRMATION" && s.side==="LONG" ? "LONG" :
-    bias==="BEARISH CONFIRMATION" && s.side==="SHORT" ? "SHORT" :
+    bias==="BULLISH CONFIRMATION" && mtf.finalSide==="LONG" ? "LONG" :
+    bias==="BEARISH CONFIRMATION" && mtf.finalSide==="SHORT" ? "SHORT" :
     "WAIT";
    if(finalSide==="LONG")longs++;else if(finalSide==="SHORT")shorts++;else waits++;
    journalResults.push({symbol:item.symbol,side:finalSide,score:s.score,entry:s.entry});
@@ -263,7 +264,7 @@ async function scanSignals(){
   document.getElementById("shortCount").textContent=shorts;
   document.getElementById("waitCount").textContent=waits;
  }
- document.getElementById("scanInfo").textContent="Top 50 volume futures scanned · Closed 15m candles · Refreshes every 15 minutes.";
+ document.getElementById("scanInfo").textContent="Top 50 volume futures scanned · 6H trend observation + 1H check + 15m closed-candle trigger · OI confirmation.";
  if(journalResults.length)saveJournalScan(journalResults);
  renderJournal();
  scanBusy=false;
