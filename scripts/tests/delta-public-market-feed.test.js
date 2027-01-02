@@ -13,7 +13,8 @@ class FakeWebSocket extends EventEmitter {
 }
 
 const updates=[];
-const feed=new DeltaPublicMarketFeed({WebSocket:FakeWebSocket,symbols:["BTCUSD","ETHUSD"],onUpdate:x=>updates.push(x),reconnectMs:1});
+const statuses=[];
+const feed=new DeltaPublicMarketFeed({WebSocket:FakeWebSocket,symbols:["BTCUSD","ETHUSD"],onUpdate:x=>updates.push(x),onStatus:x=>statuses.push(x),reconnectMs:1});
 feed.start();
 const ws=FakeWebSocket.instances[0];
 assert.equal(ws.url,"wss://public-socket.india.delta.exchange");
@@ -21,6 +22,9 @@ ws.open();
 const sub=ws.sent.find(x=>x.type==="subscribe");
 assert.deepEqual(sub.payload.channels.map(x=>x.name),["trades","ob_l2","ticker","funding_rate"]);
 assert.ok(sub.payload.channels.every(x=>x.symbols.join(",")==="BTCUSD,ETHUSD"));
+
+ws.message({type:"subscriptions",channels:[{name:"trades",symbols:["BTCUSD","ETHUSD"]},{name:"ticker",symbols:["BTCUSD","ETHUSD"]}]});
+assert.ok(statuses.some(x=>x.status==="subscriptions_acknowledged"&&x.failedCount===0));
 
 const ts=2000000000000000;
 ws.message({type:"trades",sy:"BTCUSD",p:"100.5",s:4,r:"t",t:ts,ts:ts});
