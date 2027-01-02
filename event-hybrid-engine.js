@@ -41,9 +41,10 @@ function tradeStats(trades){
  let buy=0,sell=0,high=-Infinity,low=Infinity,first=null,last=null;
  for(const t of trades){
   const p=num(t.price),s=num(t.size);
-  const rawSide=String(t.side||t.taker_side||"").toLowerCase();
-  const buyerRole=String(t.buyer_role||t.r||"").toLowerCase();
-  const side=(rawSide==="buy"||rawSide==="sell")?rawSide:(buyerRole==="t"?"buy":buyerRole==="m"?"sell":"");
+  // Delta's public trades schema defines side as aggressor direction.
+  // Maker/taker role alone does not identify buy vs sell; never infer direction from it.
+  const rawSide=String(t.side||"").toLowerCase();
+  const side=(rawSide==="buy"||rawSide==="sell")?rawSide:"";
   if(!(p>0)||!(s>=0)||!["buy","sell"].includes(side))return {ready:false,cvd:null,deltaRatio:null,count:trades.length};
   if(first===null)first=p;last=p;high=Math.max(high,p);low=Math.min(low,p);
   if(side==="buy")buy+=s;else sell+=s;
