@@ -73,6 +73,19 @@ button:disabled{opacity:.5}
 </div>
 
 <div id="status">Connecting...</div>
+
+<div class="card" id="coinSearchPanel">
+ <div class="section">SEARCH LIVE FUTURES — TOP 250</div>
+ <small>Search a coin symbol and inspect its live price, volume, OI, funding and signal confirmation.</small>
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+  <input id="coinSearch" list="coinSymbols" placeholder="Enter coin symbol, e.g. BTCUSD" autocomplete="off" style="flex:1;min-width:180px;background:#0b1423;color:#e8edf7;border:1px solid #26364d;border-radius:8px;padding:12px">
+  <datalist id="coinSymbols"></datalist>
+  <button id="coinSearchButton" type="button" onclick="searchCoin()">Check Coin</button>
+ </div>
+ <div id="coinSearchStatus" class="reason">Loading live Top 250 futures list…</div>
+ <div id="coinSearchResult"></div>
+</div>
+
 <div class="filters" role="group" aria-label="Filter scan results">
  <button type="button" class="active" data-filter="ALL" onclick="setSignalFilter('ALL')">ALL <span id="allFilterCount">0</span></button>
  <button type="button" data-filter="LONG" onclick="setSignalFilter('LONG')">LONG <span id="longFilterCount">0</span></button>
@@ -97,6 +110,9 @@ let busy=false;
 let scanResults=[];
 let scanErrors=[];
 let activeSignalFilter="ALL";
+let searchUniverse=[];
+let tickerBySymbol=new Map();
+
 const JOURNAL_KEY="daiq_signal_journal_v1";
 function saveScannerJournal(results){
  try{
@@ -196,6 +212,55 @@ async function getJSON(url){
  return r.json();
 }
 
+async function searchCoin(){
+ const input=document.getElementById("coinSearch");
+ const status=document.getElementById("coinSearchStatus");
+ const output=document.getElementById("coinSearchResult");
+ const button=document.getElementById("coinSearchButton");
+ const query=(input.value||"").trim().toUpperCase();
+ if(!query){status.textContent="Enter a coin symbol to search.";return;}
+ if(!searchUniverse.length){status.textContent="Top 250 live futures list is not ready yet. Wait for scanner data.";return;}
+ let match=searchUniverse.find(x=>x.symbol.toUpperCase()===query);
+ if(!match){
+  const matches=searchUniverse.filter(x=>x.symbol.toUpperCase().includes(query));
+  if(matches.length===1)match=matches[0];
+  else if(matches.length>1){
+   status.textContent="Multiple matches found. Select the exact symbol from the suggestions: "+matches.slice(0,12).map(x=>x.symbol).join(", ");
+   return;
+  }
+ }
+ if(!match){status.textContent="No matching live contract found in the Top 250 futures universe.";return;}
+ button.disabled=true;
+ output.innerHTML="";
+ status.textContent="Checking live position data for "+match.symbol+"…";
+ try{
+  const [mtf,oi]=await Promise.all([
+   window.DeltaSignalEngine.getMultiTimeframeSignal(match.symbol),
+   window.DeltaOIFunding.getAnalysis(match.symbol)
+  ]);
+  const bias=oi?.interpretation?.bias||"UNAVAILABLE";
+  const finalSide=bias==="BULLISH CONFIRMATION"&&mtf.finalSide==="LONG"?"LONG":
+                  bias==="BEARISH CONFIRMATION"&&mtf.finalSide==="SHORT"?"SHORT":"WAIT";
+  const t=tickerBySymbol.get(match.symbol)||{};
+  const price=Number(t.close||t.mark_price||t.last_price||mtf.signal.entry);
+  const volume=Number(t.turnover_usd||t.turnover||t.volume||match.volume);
+  const change=Number(t.ltp_change_24h??t.mark_price_change_24h??t.price_change_24h);
+  const rank=searchUniverse.findIndex(x=>x.symbol===match.symbol)+1;
+  output.innerHTML='<div class="reason">Top 250 rank: #'+rank+
+   ' · Live price: '+fmt(price)+' · 24h turnover: '+fmt(volume)+
+   ' · 24h change: '+(Number.isFinite(change)?change.toFixed(2)+'%':'Unavailable')+'</div>'+
+   card(mtf.signal,oi,mtf,finalSide);
+  status.textContent=match.symbol+" checked successfully from live Delta data. Final decision: "+finalSide+".";
+ }catch(e){
+  status.textContent="Could not complete "+match.symbol+" data check: "+(e.message||e);
+  output.innerHTML='<div class="reason">Data unavailable. No signal has been assumed.</div>';
+ }finally{button.disabled=false;}
+}
+
+document.getElementById("coinSearch")?.addEventListener("keydown",event=>{
+ if(event.key==="Enter")searchCoin();
+});
+
 async function startScan(){
  if(busy)return;
  busy=true;
@@ -251,14 +316,20 @@ async function startScan(){
    " | Tickers: "+tickers.length+" | Matched: "+matchedTickers.length+
    " | Selecting top 50...";
 
- const contracts=matchedTickers
+ const rankedUniverse=matchedTickers
  .map(x=>({
    symbol:x.symbol,
-   volume:Number(x.turnover_usd||x.turnover||x.volume||0)
+   volume:Number(x.turnover_usd||x.turnover||x.volume||0),
+   price:Number(x.close||x.mark_price||x.last_price||0),
+   change:Number(x.ltp_change_24h??x.mark_price_change_24h??x.price_change_24h)
  }))
- .filter(x=>x.volume>0)
- .sort((a,b)=>b.volume-a.volume)
- .slice(0,50);
+ .filter(x=>x.symbol&&x.volume>0)
+ .sort((a,b)=>b.volume-a.volume);
+ searchUniverse=rankedUniverse.slice(0,250);
+ tickerBySymbol=new Map(matchedTickers.map(x=>[x.symbol,x]));
+ document.getElementById("coinSymbols").innerHTML=searchUniverse.map(x=>'<option value="'+x.symbol+'"></option>').join("");
+ document.getElementById("coinSearchStatus").textContent="Search ready: "+searchUniverse.length+" live perpetual futures ranked by 24h turnover.";
+ const contracts=rankedUniverse.slice(0,50);
 
  if(!contracts.length)throw Error("No live contracts found");
 
